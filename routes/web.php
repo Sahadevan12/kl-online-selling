@@ -6,6 +6,7 @@ use App\Livewire\Sales\SaleIndex;
 use App\Livewire\Sales\SaleShow;
 use App\Http\Controllers\StockTemplateController;
 use App\Http\Controllers\UnsoldExportController;
+use App\Http\Controllers\YoupiWebhookController;
 use App\Livewire\ActivityLog\ActivityLogIndex;
 use App\Livewire\Dashboard;
 use App\Livewire\Reservations\ConvertReservation;
@@ -28,6 +29,11 @@ use Illuminate\Support\Facades\Route;
 | storefront or online checkout: the root URL goes straight to sign-in.
 */
 Route::redirect('/', '/dashboard');
+
+// Payment gateway webhook (YouPI-PG). Authenticated by HMAC signature, not session.
+Route::post('webhooks/youpi', YoupiWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('webhooks.youpi');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', Dashboard::class)->name('dashboard');

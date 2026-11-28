@@ -14,7 +14,7 @@ class Receipt
 {
     public function __construct(public readonly Sale $sale)
     {
-        $sale->loadMissing(['draw.lottery', 'customer', 'seller:id,name', 'payments', 'items.setType']);
+        $sale->loadMissing(['draw.lottery', 'customer', 'seller:id,name', 'payments', 'items.setType', 'gatewayPayment']);
     }
 
     /** @return array<string, string> */
@@ -46,6 +46,9 @@ class Receipt
 
         return match ($method) {
             PaymentMethodType::Cash => 'Cash · received '.inr($payment->raw_payload['received'] ?? $payment->amount).' · change '.inr($payment->raw_payload['change'] ?? 0),
+            PaymentMethodType::UpiGateway => 'UPI (gateway)'
+                .(($payment->raw_payload['utr'] ?? null) ? ' · UTR '.$payment->raw_payload['utr'] : ' · Ref '.$payment->reference)
+                .($this->sale->gatewayPayment?->isReconciled() ? ' · reconciled' : ' · not yet reconciled'),
             default => $method->label().($payment->reference ? ' · Ref '.$payment->reference : ''),
         };
     }

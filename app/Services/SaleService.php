@@ -8,6 +8,8 @@ use App\Enums\TicketStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Customer;
 use App\Models\Draw;
+use App\Enums\PaymentMethodType;
+use App\Models\GatewayPayment;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\Sale;
@@ -164,6 +166,18 @@ class SaleService
                 'raw_payload' => $result->payload ?: null,
                 'recorded_by' => $seller->id,
             ]);
+
+            // Gateway payment: attach it to this sale exactly once.
+            if ($result->method === PaymentMethodType::UpiGateway) {
+                $linked = GatewayPayment::query()
+                    ->where('payment_id', $result->reference)
+                    ->whereNull('sale_id')
+                    ->update(['sale_id' => $sale->id]);
+
+                if ($linked !== 1) {
+                    throw new BusinessRuleException('This gateway payment was already used for another sale.');
+                }
+            }
 
             $sold = Ticket::query()
                 ->whereIn('id', $ticketIds)

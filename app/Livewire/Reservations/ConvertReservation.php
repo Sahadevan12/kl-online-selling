@@ -62,6 +62,16 @@ class ConvertReservation extends Component
         return $this->reservation->draw;
     }
 
+    protected function gatewayCustomer(): array
+    {
+        return ['phone' => $this->reservation->customer->phone, 'name' => $this->reservation->customer->name];
+    }
+
+    protected function gatewayReservation(): ?Reservation
+    {
+        return $this->reservation;
+    }
+
     public function complete(SaleService $sales, PaymentMethodRegistry $registry)
     {
         $this->authorize('convert', $this->reservation);

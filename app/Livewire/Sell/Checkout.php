@@ -8,6 +8,8 @@ use App\Http\Requests\CustomerRequest;
 use App\Livewire\Concerns\TakesPayment;
 use App\Models\Customer;
 use App\Models\Draw;
+use App\Models\Reservation;
+use App\Payments\Youpi\YoupiGateway;
 use App\Payments\PaymentMethodRegistry;
 use App\Services\ReservationService;
 use App\Services\SaleService;
@@ -185,6 +187,10 @@ class Checkout extends Component
     /** Customer walked away: put everything back. */
     public function abandon(TicketHoldService $holds)
     {
+        if ($this->gateway) {
+            app(YoupiGateway::class)->cancel($this->gateway);
+        }
+
         $count = $holds->releaseAll(auth()->user());
         session()->flash('success', "Sale cancelled. {$count} ticket(s) released.");
 
@@ -201,6 +207,16 @@ class Checkout extends Component
     public function clearSelection(TicketHoldService $holds)
     {
         return $this->abandon($holds);
+    }
+
+    protected function gatewayCustomer(): array
+    {
+        return ['phone' => $this->customerPhone, 'name' => trim($this->customerName)];
+    }
+
+    protected function gatewayReservation(): ?Reservation
+    {
+        return null;
     }
 
     private function validateCustomer(): void

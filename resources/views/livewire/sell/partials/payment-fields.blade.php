@@ -58,5 +58,69 @@
                 <x-input-error :messages="$errors->get('utr')" class="mt-1" />
             </div>
         </div>
+    @elseif ($method === 'upi_gateway')
+        @php
+            $gw = $this->gateway;
+            $stale = $gw && bccomp((string) $gw->amount, $this->total, 2) !== 0;
+        @endphp
+
+        @if (! $gw || $stale || in_array($gw->status, [\App\Enums\GatewayPaymentStatus::Cancelled, \App\Enums\GatewayPaymentStatus::Expired, \App\Enums\GatewayPaymentStatus::Failed], true))
+            <div class="rounded-xl border border-dashed border-slate-300 p-6 text-center">
+                @if ($stale)
+                    <p class="mb-3 text-sm text-amber-700">The bill changed since the last QR ({{ inr($gw->amount) }}). Show a new one.</p>
+                @elseif ($gw)
+                    <p class="mb-3 text-sm text-slate-600">The last gateway QR is {{ strtolower($gw->status->label()) }}.</p>
+                @endif
+                <button type="button" wire:click="startGateway" wire:loading.attr="disabled" wire:target="startGateway" class="btn-primary">
+                    <span wire:loading.remove wire:target="startGateway">Show gateway QR for {{ inr($this->total) }}</span>
+                    <span wire:loading wire:target="startGateway">Contacting gateway…</span>
+                </button>
+                <p class="form-hint mt-3">The customer scans the QR on this screen. The gateway reports when it sees the money; you still confirm the sale.</p>
+            </div>
+        @else
+            <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_16rem]">
+                <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    @if ($gw->checkout_url)
+                        <iframe src="{{ $gw->checkout_url }}" title="UPI gateway checkout" class="h-[480px] w-full" referrerpolicy="no-referrer"></iframe>
+                        <div class="border-t border-slate-200 px-3 py-2 text-right text-xs">
+                            <a href="{{ $gw->checkout_url }}" target="_blank" rel="noopener" class="font-medium text-brand-700 hover:underline">Open checkout in a new tab</a>
+                        </div>
+                    @else
+                        <p class="p-6 text-sm text-slate-500">The gateway did not return a checkout page.</p>
+                    @endif
+                </div>
+
+                <div @if (! $gw->status->isFinal() && ! $gw->status->allowsCompletion()) wire:poll.4s="refreshGateway" @endif class="space-y-3">
+                    <div class="rounded-xl border border-slate-200 p-4">
+                        <div class="text-xs font-semibold uppercase text-slate-500">Gateway status</div>
+                        <div class="mt-1"><x-badge :color="$gw->status->color()">{{ $gw->status->label() }}</x-badge></div>
+                        <dl class="mt-3 space-y-1 text-sm">
+                            <div class="flex justify-between"><dt class="text-slate-500">Amount</dt><dd class="font-semibold">{{ inr($gw->amount) }}</dd></div>
+                            <div class="flex justify-between"><dt class="text-slate-500">UTR</dt><dd class="font-mono">{{ $gw->utr ?? '—' }}</dd></div>
+                            <div class="flex justify-between"><dt class="text-slate-500">Checks</dt><dd>{{ ['None yet', 'Bank SMS', 'SMS + email'][$gw->verification_level] ?? $gw->verification_level }}</dd></div>
+                            <div class="flex justify-between"><dt class="text-slate-500">Order</dt><dd class="font-mono text-xs">{{ $gw->order_id }}</dd></div>
+                        </dl>
+                    </div>
+
+                    @if ($gw->status->allowsCompletion())
+                        <div class="rounded-xl bg-brand-50 p-4 text-sm text-brand-900">
+                            The gateway saw {{ inr($gw->amount) }}{{ $gw->utr ? ' (UTR '.$gw->utr.')' : '' }}.
+                            Check it, then press <span class="font-semibold">Payment received</span>.
+                        </div>
+                    @elseif ($gw->status === \App\Enums\GatewayPaymentStatus::Mismatch)
+                        <div class="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+                            The gateway saw a different amount. Do not complete this sale; settle it manually.
+                        </div>
+                    @else
+                        <div class="flex items-center gap-2 text-sm text-slate-500">
+                            <span class="h-2 w-2 animate-pulse rounded-full bg-amber-500"></span> Waiting for the customer to pay…
+                        </div>
+                    @endif
+
+                    <button type="button" wire:click="cancelGateway" class="text-xs font-medium text-slate-500 hover:text-red-600 hover:underline">Close this QR</button>
+                </div>
+            </div>
+        @endif
+        <x-input-error :messages="$errors->get('gatewayPaymentId')" class="mt-2" />
     @endif
 </div>

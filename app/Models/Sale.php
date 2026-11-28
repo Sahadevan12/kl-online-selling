@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 
 class Sale extends Model
@@ -63,6 +64,12 @@ class Sale extends Model
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class);
+    }
+
+    /** Set when paid through the UPI gateway (YouPI). */
+    public function gatewayPayment(): HasOne
+    {
+        return $this->hasOne(GatewayPayment::class);
     }
 
     public function scopeCompleted(Builder $query): void

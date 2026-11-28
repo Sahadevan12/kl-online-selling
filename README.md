@@ -80,7 +80,7 @@ php artisan db:seed --class=RolesAndPermissionsSeeder
 
 * **Stock** (`StockImportService`): add stock by range, by set, or by Excel/CSV import. Every entry is previewed first (duplicates, unknown series, wrong digit count, closed draw) and is recorded as an undoable stock batch.
 * **Sell screen** (`TicketHoldService`): picking a ticket or set *holds* it in a transaction with `SELECT … FOR UPDATE`. The update only touches still-free rows and checks the affected row count, so two counters can never hold or sell the same ticket. A set can be picked only when every one of its series is free.
-* **Checkout** (`SaleService` + `app/Payments`): customer, then payment, then receipt. The `PaymentMethod` interface has two drivers: `CashPayment` (shows change) and `ManualUpiPayment` (QR for the exact amount, confirmed with the 12-digit UTR). Tickets become SOLD only inside the payment transaction.
+* **Checkout** (`SaleService` + `app/Payments`): customer, then payment, then receipt. The `PaymentMethod` interface has three drivers: `CashPayment` (shows change), `ManualUpiPayment` (QR for the exact amount, confirmed with the 12-digit UTR) and the optional `GatewayPayment` (YouPI-PG, see below). Tickets become SOLD only inside the payment transaction.
 * **Receipts**: on screen, 80mm thermal print, A4 PDF, and a WhatsApp share link (`wa.me`, no API).
 * **Phone reservations** (`ReservationService`): pick tickets, then choose *Reserve for phone customer*. The tickets stay held for `reservation_hours` (never past sale close). *Customer is here · take payment* turns the reservation into a sale.
 * **Reports** (`ReportService`): owner dashboard, unsold report with Excel/PDF export, staff performance, and the activity log.
@@ -93,7 +93,28 @@ php artisan test
 
 Tests run against MySQL (`luckydesk_test`, see `phpunit.xml`), so row locks and the `JSON`/`DECIMAL` columns behave as in production.
 
+## Optional UPI gateway: YouPI-PG
+
+[YouPI-PG](https://github.com/youpi-pg/YouPI-PG) is a **self-hosted, experimental** UPI gateway. Its own README says it is not bank- or NPCI-approved and not production-ready. It detects payments by reading the shop's bank SMS/email, and only marks them `RECONCILED` after an admin imports a bank statement.
+
+LuckyDesk therefore uses it **only as a helper**:
+
+1. On the payment step, choose **UPI gateway (YouPI)** → **Show gateway QR**. This calls `POST /api/v1/payments` and embeds YouPI's checkout page, which shows the QR.
+2. YouPI reports what it sees, either by webhook (`POST /webhooks/youpi`, HMAC verified) or by status polling (`GET /api/v1/payments/{id}`, every 4 s on the screen).
+3. The **staff member presses "Payment received · complete sale"**. That is allowed only once the gateway has *observed* the exact amount (`OBSERVED_SUCCESS` / `SUCCESS` / `RECONCILED`). The gateway never sells tickets on its own.
+4. A later `RECONCILED` webhook marks the payment reconciled, and the receipt shows "reconciled" or "not yet reconciled".
+
+```
+YOUPI_ENABLED=true
+YOUPI_BASE_URL=http://<youpi-host>:7000      # Checkout Portal / API proxy
+YOUPI_MERCHANT_ID=<merchant uuid>            # sent as X-Merchant-Id
+YOUPI_WEBHOOK_SECRET=<webhookSecret>
+```
+
+In YouPI's merchant settings, set the webhook URL to `{APP_URL}/webhooks/youpi`. Both signature headers are accepted: `X-Gateway-Signature-V2` (timestamped, preferred) and `X-Gateway-Signature`. Deliveries are deduplicated on `X-Gateway-Delivery-Id`. If the gateway reports a different amount, the session is flagged **mismatch** and can't complete a sale. Each gateway session can be attached to only one sale.
+
+If YouPI is down, staff simply use **UPI (scan QR)** with the UTR, or cash.
+
 ## Not built (optional)
 
-* **Phase 5: UPI gateway driver + webhook.** Skipped for now. Add a `GatewayPayment` driver to `PaymentMethodRegistry`. It will need a pending-sale path, because `PaymentMethod::confirm()` is synchronous today.
 * **Draw results** and highlighting winning tickets among sold ones.

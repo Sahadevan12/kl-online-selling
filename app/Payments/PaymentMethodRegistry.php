@@ -9,7 +9,6 @@ use Illuminate\Contracts\Container\Container;
 
 /**
  * Knows which payment methods exist and which are switched on.
- * The UPI gateway driver is added in Phase 5.
  */
 class PaymentMethodRegistry
 {
@@ -17,6 +16,7 @@ class PaymentMethodRegistry
     protected array $drivers = [
         'cash' => CashPayment::class,
         'upi_manual' => ManualUpiPayment::class,
+        'upi_gateway' => GatewayPayment::class,   // YouPI-PG, only when YOUPI_ENABLED=true
     ];
 
     public function __construct(private readonly Container $container) {}
