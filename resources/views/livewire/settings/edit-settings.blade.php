@@ -79,6 +79,37 @@
             </div>
         </section>
 
+        {{-- Customer stock link --}}
+        <section class="card p-5 sm:p-6">
+            <h3 class="text-base font-semibold text-slate-900">Customer link: available tickets</h3>
+            <p class="mb-5 text-sm text-slate-500">
+                A view-only page with the numbers still in stock, for staff to share on WhatsApp.
+                Customers can't buy or book on it; they come to the shop (or call to reserve).
+            </p>
+
+            <label class="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" wire:model="public_stock_enabled" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                Turn on the customer link
+            </label>
+
+            @if ($publicStockUrl)
+                <div class="mt-4 rounded-lg bg-slate-50 p-4" x-data="{ copied: false }">
+                    <div class="text-xs font-semibold uppercase text-slate-500">Link</div>
+                    <div class="mt-1 break-all font-mono text-sm text-slate-800">{{ $publicStockUrl }}</div>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <a href="{{ $publicStockUrl }}" target="_blank" rel="noopener" class="btn-secondary px-3 py-1.5 text-xs">Open</a>
+                        <button type="button" class="btn-secondary px-3 py-1.5 text-xs"
+                                x-on:click="navigator.clipboard.writeText(@js($publicStockUrl)); copied = true; setTimeout(() => copied = false, 2000)"
+                                x-text="copied ? 'Copied' : 'Copy link'"></button>
+                        <button type="button" wire:click="regeneratePublicStockLink" wire:confirm="Make a new link? Links already sent to customers will stop working." class="btn-secondary px-3 py-1.5 text-xs text-red-600">Reset link</button>
+                    </div>
+                    <p class="form-hint mt-2">Customers must be able to reach this address. On the shop's local network only, it works only for phones on the same Wi-Fi.</p>
+                </div>
+            @elseif ($public_stock_enabled)
+                <p class="form-hint mt-3">Save settings to create the link.</p>
+            @endif
+        </section>
+
         {{-- Receipt --}}
         <section class="card p-5 sm:p-6">
             <h3 class="text-base font-semibold text-slate-900">Receipt</h3>

@@ -6,6 +6,7 @@
 
     <x-page-header :title="$greeting.', '.auth()->user()->name" :subtitle="now()->format('l, d F Y')">
         <x-slot name="actions">
+            <x-share-stock-link />
             <a href="{{ route('sell.index') }}" wire:navigate class="btn-primary px-6 py-3 text-base"><x-icon name="ticket" class="h-5 w-5" /> Sell tickets</a>
         </x-slot>
     </x-page-header>
@@ -17,6 +18,8 @@
             <span class="font-semibold">Continue →</span>
         </a>
     @endif
+
+    <x-new-requests-banner :count="$newRequests" />
 
     @if ($activeReservations)
         <a href="{{ route('reservations.index') }}" wire:navigate class="mb-6 flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900 hover:bg-violet-100">

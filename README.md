@@ -83,6 +83,11 @@ php artisan db:seed --class=RolesAndPermissionsSeeder
 * **Checkout** (`SaleService` + `app/Payments`): customer, then payment, then receipt. The `PaymentMethod` interface has three drivers: `CashPayment` (shows change), `ManualUpiPayment` (QR for the exact amount, confirmed with the 12-digit UTR) and the optional `GatewayPayment` (YouPI-PG, see below). Tickets become SOLD only inside the payment transaction.
 * **Receipts**: on screen, 80mm thermal print, A4 PDF, and a WhatsApp share link (`wa.me`, no API).
 * **Phone reservations** (`ReservationService`): pick tickets, then choose *Reserve for phone customer*. The tickets stay held for `reservation_hours` (never past sale close). *Customer is here · take payment* turns the reservation into a sale.
+* **Customer stock link and requests** (`PublicStockController`, `CustomerRequestService`): an optional public page (`/stock-list/{token}`) with the numbers still available, by category (Single, Half set, Full set, Bumper). It is off by default; the owner turns it on in **Settings** and can reset the token. Staff share it with **Share stock list** (opens WhatsApp) or **Copy link**.
+  * The customer taps tickets and sends a **request** with their name and WhatsApp number. It is rate-limited and has a hidden spam trap.
+  * A request **holds nothing and takes no payment**. It appears under **Customer requests**, with a dashboard banner. Staff press **Reserve**, which holds the tickets as a phone reservation and prepares the WhatsApp confirmation, or **Decline**, which prepares a WhatsApp reply.
+  * The customer pays and collects at the counter (cash, UPI QR or YouPI there), and the receipt goes out on WhatsApp.
+  * Requests expire when the draw's sales close. The page is not indexed by search engines and shows no staff or sales data.
 * **Reports** (`ReportService`): owner dashboard, unsold report with Excel/PDF export, staff performance, and the activity log.
 
 ## Tests

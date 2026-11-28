@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Setting;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * Shop-wide settings stored as key/value rows and cached forever
@@ -24,9 +25,14 @@ class SettingsService
         'hold_minutes' => 10,
         'reservation_hours' => 4,
         'receipt_footer' => 'Tickets once sold are not returnable. Please verify results at the official Kerala Lotteries website.',
+        // Public, view-only "available tickets" page shared with customers on WhatsApp.
+        'public_stock_enabled' => false,
+        'public_stock_token' => '',
     ];
 
     protected const INTEGER_KEYS = ['hold_minutes', 'reservation_hours'];
+
+    protected const BOOLEAN_KEYS = ['public_stock_enabled'];
 
     /** @var array<string, mixed>|null */
     protected ?array $memo = null;
@@ -46,6 +52,10 @@ class SettingsService
 
         foreach (self::INTEGER_KEYS as $key) {
             $values[$key] = (int) $values[$key];
+        }
+
+        foreach (self::BOOLEAN_KEYS as $key) {
+            $values[$key] = filter_var($values[$key], FILTER_VALIDATE_BOOL);
         }
 
         return $this->memo = $values;
@@ -91,5 +101,24 @@ class SettingsService
     {
         Cache::forget(self::CACHE_KEY);
         $this->memo = null;
+    }
+
+    /** New secret for the public stock link; old shared links stop working. */
+    public function regeneratePublicStockToken(): string
+    {
+        $token = Str::lower(Str::random(24));
+        $this->set(['public_stock_token' => $token]);
+
+        return $token;
+    }
+
+    /** The customer-facing "available tickets" link, or null when switched off. */
+    public function publicStockUrl(?int $drawId = null): ?string
+    {
+        if (! $this->get('public_stock_enabled') || blank($this->get('public_stock_token'))) {
+            return null;
+        }
+
+        return route('public.stock', array_filter(['token' => $this->get('public_stock_token'), 'draw' => $drawId]));
     }
 }

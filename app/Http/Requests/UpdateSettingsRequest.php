@@ -36,6 +36,7 @@ class UpdateSettingsRequest extends FormRequest
             'hold_minutes' => ['required', 'integer', 'min:1', 'max:60'],
             'reservation_hours' => ['required', 'integer', 'min:1', 'max:72'],
             'receipt_footer' => ['nullable', 'string', 'max:500'],
+            'public_stock_enabled' => ['boolean'],
         ];
     }
 

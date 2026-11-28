@@ -8,6 +8,9 @@
                     <option value="{{ $option->id }}">{{ $option->lottery->name }} · {{ $option->draw_number }} · {{ $option->draw_date->format('d M') }} ({{ $option->status->label() }})</option>
                 @endforeach
             </select>
+            @if ($draw && ! $draw->isFinal())
+                <x-share-stock-link :draw="$draw" />
+            @endif
             @if ($draw && $this->canManage)
                 <a href="{{ route('stock.add', $draw) }}" wire:navigate class="btn-primary whitespace-nowrap"><x-icon name="plus" class="h-4 w-4" /> Add stock</a>
             @endif

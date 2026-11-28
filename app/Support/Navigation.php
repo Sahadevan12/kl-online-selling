@@ -26,6 +26,7 @@ class Navigation
                 ['Dashboard', 'dashboard', 'home', null, 'dashboard'],
                 ['Sell tickets', 'sell.index', 'ticket', Permission::SellTickets, 'sell.*'],
                 ['Reservations', 'reservations.index', 'phone', Permission::ManageReservations, 'reservations.*'],
+                ['Customer requests', 'requests.index', 'clipboard', Permission::ManageReservations, 'requests.*'],
                 ['My sales', 'sales.mine', 'receipt', Permission::ViewOwnSales, 'sales.mine'],
             ],
             'Stock' => [

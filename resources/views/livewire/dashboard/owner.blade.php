@@ -7,9 +7,12 @@
 
     <x-page-header :title="$greeting.', '.auth()->user()->name" :subtitle="now()->format('l, d F Y').' · '.setting('shop_name')">
         <x-slot name="actions">
+            <x-share-stock-link />
             <a href="{{ route('sell.index') }}" wire:navigate class="btn-primary"><x-icon name="ticket" class="h-4 w-4" /> Sell tickets</a>
         </x-slot>
     </x-page-header>
+
+    <x-new-requests-banner :count="$newRequests" />
 
     @if ($checklist)
         <div class="mb-6 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center">

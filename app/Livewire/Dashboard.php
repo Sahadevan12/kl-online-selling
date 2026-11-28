@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Enums\DrawStatus;
 use App\Enums\Permission;
 use App\Enums\SaleStatus;
+use App\Models\CustomerRequest;
 use App\Models\Draw;
 use App\Models\Reservation;
 use App\Models\Sale;
@@ -35,6 +36,7 @@ class Dashboard extends Component
                 'soldUnsold' => $reports->soldVsUnsold(8),
                 'unsold' => $reports->recentUnsold(14),
                 'checklist' => $this->checklist(),
+                'newRequests' => CustomerRequest::query()->open()->count(),
             ]);
         }
 
@@ -53,6 +55,7 @@ class Dashboard extends Component
                 ->with('lottery:id,name')
                 ->orderBy('sale_close_at')->limit(6)->get(),
             'activeReservations' => Reservation::query()->active()->where('expires_at', '>', now())->count(),
+            'newRequests' => CustomerRequest::query()->open()->count(),
             'cancelledToday' => Sale::query()->where('sold_by', $user->id)->whereDate('created_at', today())
                 ->where('status', SaleStatus::Cancelled->value)->count(),
         ]);

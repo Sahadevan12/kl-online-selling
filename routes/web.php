@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Permission;
+use App\Http\Controllers\PublicStockController;
 use App\Http\Controllers\ReceiptController;
 use App\Livewire\Sales\SaleIndex;
 use App\Livewire\Sales\SaleShow;
@@ -10,6 +11,7 @@ use App\Http\Controllers\YoupiWebhookController;
 use App\Livewire\ActivityLog\ActivityLogIndex;
 use App\Livewire\Dashboard;
 use App\Livewire\Reservations\ConvertReservation;
+use App\Livewire\Reservations\RequestIndex;
 use App\Livewire\Reservations\ReservationIndex;
 use App\Livewire\Reports\StaffPerformance;
 use App\Livewire\Reports\UnsoldReport;
@@ -30,6 +32,15 @@ use Illuminate\Support\Facades\Route;
 */
 Route::redirect('/', '/dashboard');
 
+// Customer-facing, VIEW-ONLY list of available ticket numbers (shared on WhatsApp).
+// Off unless the owner enables it in Settings; secret token in the URL.
+Route::get('stock-list/{token}', [PublicStockController::class, 'show'])
+    ->middleware('throttle:60,1')
+    ->name('public.stock');
+Route::post('stock-list/{token}/request', [PublicStockController::class, 'submit'])
+    ->middleware('throttle:5,1')
+    ->name('public.stock.request');
+
 // Payment gateway webhook (YouPI-PG). Authenticated by HMAC signature, not session.
 Route::post('webhooks/youpi', YoupiWebhookController::class)
     ->middleware('throttle:120,1')
@@ -48,6 +59,7 @@ Route::middleware(['auth'])->group(function () {
     // Phone reservations (shared across the counter)
     Route::middleware('can:'.Permission::ManageReservations->value)->group(function () {
         Route::get('reservations', ReservationIndex::class)->name('reservations.index');
+        Route::get('requests', RequestIndex::class)->name('requests.index');
         Route::get('reservations/{reservation}/collect', ConvertReservation::class)->name('reservations.convert');
     });
 

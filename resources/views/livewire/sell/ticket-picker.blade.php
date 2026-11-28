@@ -56,6 +56,8 @@
                 </div>
 
                 @if ($draw)
+                    <x-share-stock-link :draw="$draw" class="mb-4" />
+
                     {{-- 3. Set type tabs --}}
                     <div class="card mb-4 overflow-hidden">
                         <div class="no-scrollbar flex overflow-x-auto border-b border-slate-200">
