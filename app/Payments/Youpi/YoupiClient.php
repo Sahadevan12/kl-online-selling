@@ -6,7 +6,9 @@ use App\Exceptions\BusinessRuleException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 /**
  * Thin HTTP client for a self-hosted YouPI-PG server (openapi.yaml):
@@ -17,9 +19,37 @@ use Illuminate\Support\Facades\Http;
  */
 class YoupiClient
 {
+    public const SANDBOX = 'sandbox';
+
     public function isConfigured(): bool
     {
-        return filled(config('luckydesk.youpi.base_url')) && filled(config('luckydesk.youpi.webhook_secret'));
+        $base = config('luckydesk.youpi.base_url');
+
+        if ($base === self::SANDBOX && ! self::sandboxAllowed()) {
+            return false;
+        }
+
+        return filled($base) && filled(config('luckydesk.youpi.webhook_secret'));
+    }
+
+    /**
+     * YOUPI_BASE_URL=sandbox: a built-in fake YouPI for testing the counter
+     * flow without the real server or real money. Local / testing only.
+     */
+    public function isSandbox(): bool
+    {
+        return config('luckydesk.youpi.base_url') === self::SANDBOX && self::sandboxAllowed();
+    }
+
+    public static function sandboxAllowed(): bool
+    {
+        return app()->environment(['local', 'testing']);
+    }
+
+    /** Sandbox session state, changed by the fake checkout page's buttons. */
+    public static function sandboxKey(string $paymentId): string
+    {
+        return 'youpi-sandbox:'.$paymentId;
     }
 
     /**
@@ -29,6 +59,14 @@ class YoupiClient
      */
     public function createPayment(string $orderId, string $amount, array $customer = [], string $description = '', array $metadata = []): array
     {
+        if ($this->isSandbox()) {
+            $paymentId = 'sbx_'.Str::lower((string) Str::ulid());
+            $data = ['paymentId' => $paymentId, 'orderId' => $orderId, 'amount' => $amount, 'currency' => 'INR', 'status' => 'ACTIVE', 'verificationLevel' => 0];
+            Cache::put(self::sandboxKey($paymentId), $data, now()->addHours(2));
+
+            return $data + ['checkoutUrl' => route('youpi.sandbox.checkout', $paymentId)];
+        }
+
         $response = $this->send(fn (PendingRequest $http) => $http
             ->withHeaders(['Idempotency-Key' => $orderId])
             ->post('/api/v1/payments', array_filter([
@@ -52,11 +90,21 @@ class YoupiClient
     /** @return array<string, mixed> */
     public function status(string $paymentId): array
     {
+        if ($this->isSandbox()) {
+            return Cache::get(self::sandboxKey($paymentId), ['paymentId' => $paymentId, 'status' => 'EXPIRED']);
+        }
+
         return $this->send(fn (PendingRequest $http) => $http->get('/api/v1/payments/'.rawurlencode($paymentId)))->json() ?? [];
     }
 
     public function cancel(string $paymentId): void
     {
+        if ($this->isSandbox()) {
+            Cache::put(self::sandboxKey($paymentId), ['paymentId' => $paymentId, 'status' => 'CANCELLED'] + Cache::get(self::sandboxKey($paymentId), []), now()->addHours(2));
+
+            return;
+        }
+
         $this->send(fn (PendingRequest $http) => $http->post('/api/v1/checkout/'.rawurlencode($paymentId).'/cancel'));
     }
 

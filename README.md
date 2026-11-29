@@ -120,6 +120,8 @@ In YouPI's merchant settings, set the webhook URL to `{APP_URL}/webhooks/youpi`.
 
 If YouPI is down, staff simply use **UPI (scan QR)** with the UTR, or cash.
 
+**Testing without YouPI (sandbox).** Set `YOUPI_ENABLED=true`, `YOUPI_BASE_URL=sandbox` and any `YOUPI_WEBHOOK_SECRET`. The payment step then shows a built-in fake checkout with a QR and buttons: *Paid (bank SMS seen)*, *Paid wrong amount*, *Payment failed*, *QR expired* and *Later: reconciled*. Each button sends a signed webhook to the same handler the real YouPI uses. No network calls and no real money. The sandbox works only when `APP_ENV` is `local` or `testing`; its routes are not registered in production.
+
 ## Not built (optional)
 
 * **Draw results** and highlighting winning tickets among sold ones.

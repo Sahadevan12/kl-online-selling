@@ -7,6 +7,7 @@ use App\Livewire\Sales\SaleIndex;
 use App\Livewire\Sales\SaleShow;
 use App\Http\Controllers\StockTemplateController;
 use App\Http\Controllers\UnsoldExportController;
+use App\Http\Controllers\YoupiSandboxController;
 use App\Http\Controllers\YoupiWebhookController;
 use App\Livewire\ActivityLog\ActivityLogIndex;
 use App\Livewire\Dashboard;
@@ -40,6 +41,14 @@ Route::get('stock-list/{token}', [PublicStockController::class, 'show'])
 Route::post('stock-list/{token}/request', [PublicStockController::class, 'submit'])
     ->middleware('throttle:5,1')
     ->name('public.stock.request');
+
+// Fake YouPI checkout for local testing (YOUPI_BASE_URL=sandbox). Never registered in production.
+if (app()->environment(['local', 'testing'])) {
+    Route::middleware('auth')->prefix('youpi-sandbox')->name('youpi.sandbox.')->group(function () {
+        Route::get('checkout/{paymentId}', [YoupiSandboxController::class, 'checkout'])->name('checkout');
+        Route::post('checkout/{paymentId}', [YoupiSandboxController::class, 'simulate'])->name('simulate');
+    });
+}
 
 // Payment gateway webhook (YouPI-PG). Authenticated by HMAC signature, not session.
 Route::post('webhooks/youpi', YoupiWebhookController::class)
