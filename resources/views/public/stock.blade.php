@@ -15,8 +15,6 @@
     {{-- ================= Header ================= --}}
     <header class="rounded-b-[2rem] bg-gradient-to-br from-[#8b3dff] via-[#6d28d9] to-[#4c1d95] pb-24 text-white">
         <div class="mx-auto flex max-w-xl items-center gap-3 px-4 pt-4">
-            <button type="button" data-drawer-open class="-ml-1 rounded-xl p-1.5 hover:bg-white/10" aria-label="Menu"><x-icon name="bars" class="h-7 w-7" /></button>
-
             <div class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1 shadow-md">
                 @if ($shop['logo'])
                     <img src="{{ $shop['logo'] }}" alt="" class="h-full w-full object-contain">
@@ -39,13 +37,6 @@
                 <p class="flex items-center gap-1 whitespace-nowrap text-[11px] text-violet-100 sm:text-sm">Authorised Lottery Booking <x-icon name="check-circle" class="h-3.5 w-3.5 text-emerald-300" /></p>
             </div>
 
-            <button type="button" data-go="bookings" class="relative rounded-full p-1.5 hover:bg-white/10" aria-label="My bookings">
-                <x-icon name="bell" class="h-6 w-6" />
-                <span class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-400"></span>
-            </button>
-            <button type="button" data-go="bookings" class="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40" aria-label="My bookings">
-                <x-icon name="user" class="h-5 w-5" />
-            </button>
         </div>
     </header>
 
@@ -345,25 +336,6 @@
         </div>
     </nav>
 
-    {{-- ================= Side menu ================= --}}
-    <div id="drawer" class="fixed inset-0 z-50 hidden">
-        <div data-drawer-close class="absolute inset-0 bg-slate-900/50"></div>
-        <aside class="absolute inset-y-0 left-0 w-72 max-w-[85%] bg-white shadow-2xl">
-            <div class="bg-gradient-to-br from-[#8b3dff] to-[#4c1d95] p-5 text-white">
-                <div class="text-lg font-bold">{{ $shop['name'] }}</div>
-                <div class="text-xs text-violet-100">Authorised Lottery Booking</div>
-            </div>
-            <nav class="p-2 text-sm font-semibold text-slate-700">
-                @foreach (['home' => ['home', 'Home'], 'bookings' => ['clipboard', 'My Bookings'], 'support' => ['headset', 'Support']] as $tab => [$icon, $label])
-                    <button type="button" data-go="{{ $tab }}" class="flex w-full items-center gap-3 rounded-xl px-3 py-3 hover:bg-violet-50"><x-icon :name="$icon" class="h-5 w-5 text-violet-700" />{{ $label }}</button>
-                @endforeach
-                @if ($telNumber)
-                    <a href="tel:{{ $telNumber }}" class="flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-violet-50"><x-icon name="phone" class="h-5 w-5 text-violet-700" />Call the shop</a>
-                @endif
-            </nav>
-        </aside>
-    </div>
-
     {{-- ================= Booking sheet ================= --}}
     @if ($draw && $type)
         <div id="book-sheet" class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-900/50 sm:items-center">
@@ -415,15 +387,12 @@
                 el.classList.toggle('text-violet-700', el.dataset.nav === tab);
                 el.classList.toggle('text-slate-400', el.dataset.nav !== tab);
             });
-            $('drawer').classList.add('hidden');
             if (history.replaceState) history.replaceState(null, '', tab === 'home' ? location.pathname + location.search : '#' + tab);
             if (tab === 'bookings') loadBookings();
             if (scroll && tab !== 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
             updateFloat();
         }
         document.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', () => show(el.dataset.go)));
-        document.querySelectorAll('[data-drawer-open]').forEach((el) => el.addEventListener('click', () => $('drawer').classList.remove('hidden')));
-        document.querySelectorAll('[data-drawer-close]').forEach((el) => el.addEventListener('click', () => $('drawer').classList.add('hidden')));
 
         /* ---------- My Bookings ---------- */
         const readBookings = () => { try { return JSON.parse(localStorage.getItem(bookingsKey) || '[]'); } catch (e) { return []; } };
