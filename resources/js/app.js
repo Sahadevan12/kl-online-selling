@@ -1,5 +1,6 @@
 import './bootstrap';
 import Chart from 'chart.js/auto';
+import { ticketPhoto, ticketScanner } from './scanner';
 
 /*
  * Charts follow the data-viz reference palette (validated light mode):
@@ -139,6 +140,8 @@ const builders = {
 };
 
 document.addEventListener('alpine:init', () => {
+    window.Alpine.data('ticketScanner', ticketScanner);
+    window.Alpine.data('ticketPhoto', ticketPhoto);
     window.Alpine.data('luckyChart', (kind, data) => ({
         chart: null,
         init() {

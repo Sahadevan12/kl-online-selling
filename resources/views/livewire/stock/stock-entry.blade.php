@@ -5,10 +5,11 @@
         </x-slot>
     </x-page-header>
 
-    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div class="card p-4"><div class="text-xs uppercase text-slate-500">In stock</div><div class="text-2xl font-bold">{{ number_format($counts->tickets_count) }}</div></div>
         <div class="card p-4"><div class="text-xs uppercase text-slate-500">Available</div><div class="text-2xl font-bold text-brand-700">{{ number_format($counts->available_count) }}</div></div>
         <div class="card p-4"><div class="text-xs uppercase text-slate-500">Sold</div><div class="text-2xl font-bold text-sky-700">{{ number_format($counts->sold_count) }}</div></div>
+        <a href="{{ route('stock.add', ['draw' => $draw->id, 'tab' => 'photo']) }}" wire:navigate class="card p-4 hover:ring-2 hover:ring-amber-300"><div class="text-xs uppercase text-slate-500">Photo missing</div><div @class(['text-2xl font-bold', 'text-amber-600' => $withoutPhoto, 'text-slate-400' => ! $withoutPhoto])>{{ number_format($withoutPhoto) }}</div></a>
         <div class="card p-4"><div class="text-xs uppercase text-slate-500">Sale closes</div><div class="text-base font-semibold">{{ $draw->sale_close_at->format('d M, h:i A') }}</div></div>
     </div>
 
@@ -23,9 +24,9 @@
     @else
         <div class="grid gap-6 xl:grid-cols-5">
             {{-- Entry forms --}}
-            <div class="card xl:col-span-3">
+            <div @class(['card', 'xl:col-span-3' => $tab !== 'photo', 'xl:col-span-5' => $tab === 'photo'])>
                 <div class="flex border-b border-slate-200 px-2" role="tablist">
-                    @foreach (['range' => 'Range', 'set' => 'Sets', 'import' => 'Excel / CSV'] as $key => $label)
+                    @foreach (['scan' => 'Scan', 'photo' => 'Photos', 'set' => 'Sets', 'range' => 'Range', 'import' => 'Excel / CSV'] as $key => $label)
                         <button type="button" role="tab" wire:click="$set('tab', '{{ $key }}')"
                                 @class([
                                     '-mb-px border-b-2 px-4 py-3 text-sm font-semibold transition',
@@ -36,7 +37,155 @@
                 </div>
 
                 <div class="p-5">
-                    @if ($tab === 'range')
+                    @if ($tab === 'scan')
+                        <div wire:ignore x-data="ticketScanner(@js($draw->series()))" x-on:stock-saved.window="clear()" class="space-y-4">
+                            <div x-show="running || starting" x-cloak class="relative overflow-hidden rounded-xl bg-slate-900">
+                                <video x-ref="video" playsinline muted class="aspect-[4/3] w-full object-cover"></video>
+                                <div class="pointer-events-none absolute inset-x-[12%] top-1/2 h-1/3 -translate-y-1/2 rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,.35)]"></div>
+                                <p class="absolute inset-x-0 bottom-2 text-center text-xs font-semibold text-white">Hold the ticket's barcode or QR code inside the box</p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" x-show="!running" x-on:click="start()" x-bind:disabled="starting" class="btn-primary">
+                                    <x-icon name="search" class="h-5 w-5" /> <span x-text="starting ? 'Opening camera…' : 'Scan with camera'"></span>
+                                </button>
+                                <button type="button" x-show="running" x-cloak x-on:click="stop()" class="btn-secondary">Stop camera</button>
+                                <span class="text-xs text-slate-500">Each ticket beeps once when it's read.</span>
+                            </div>
+                            <p x-show="error" x-cloak x-text="error" class="rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
+
+                            <div>
+                                <label class="form-label" for="scan-input">Barcode gun, or type a ticket</label>
+                                <input id="scan-input" type="text" x-model="manual" x-on:keydown.enter.prevent="addManual()" autocomplete="off"
+                                       class="form-input font-mono tracking-wider" placeholder="Scan here with a barcode gun, or type WA 123456 and press Enter">
+                                <p class="form-hint">Series ({{ implode(', ', $draw->series()) }}) and the 6-digit number. A barcode gun types into this box by itself.</p>
+                            </div>
+                            <p x-show="notice" x-cloak x-text="notice" class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"></p>
+
+                            <div>
+                                <div class="mb-2 flex items-center justify-between">
+                                    <span class="form-label mb-0">Scanned: <span x-text="codes.length"></span> ticket(s)</span>
+                                    <button type="button" x-show="codes.length" x-on:click="clear()" class="text-xs font-semibold text-red-600 hover:underline">Clear list</button>
+                                </div>
+                                <div class="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
+                                    <template x-for="code in codes" :key="code">
+                                        <span class="inline-flex items-center gap-1 rounded-lg bg-brand-50 py-1 pl-2.5 pr-1 font-mono text-sm font-semibold text-brand-800">
+                                            <span x-text="code"></span>
+                                            <button type="button" x-on:click="remove(code)" class="rounded p-0.5 text-brand-600 hover:bg-brand-100" aria-label="Remove"><x-icon name="x" class="h-3.5 w-3.5" /></button>
+                                        </span>
+                                    </template>
+                                    <p x-show="!codes.length" class="text-sm text-slate-400">Nothing scanned yet.</p>
+                                </div>
+                            </div>
+
+                            <template x-if="unread.length">
+                                <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                                    <div class="font-semibold">Couldn't read a series and number from these codes:</div>
+                                    <ul class="mt-1 list-disc space-y-0.5 pl-4 font-mono"><template x-for="u in unread" :key="u"><li x-text="u"></li></template></ul>
+                                    <div class="mt-1">Send this text to your software support so the scanner can learn this ticket format.</div>
+                                </div>
+                            </template>
+
+                            <button type="button" x-on:click="$wire.previewScan(codes)" x-bind:disabled="!codes.length" class="btn-primary">
+                                Preview <span x-text="codes.length"></span> ticket(s)
+                            </button>
+                        </div>
+                    @elseif ($tab === 'photo')
+                        <div class="grid gap-6 lg:grid-cols-5">
+                            <div class="space-y-4 lg:col-span-3">
+                                <div class="rounded-lg bg-brand-50 p-3 text-sm text-brand-900">
+                                    Take one photo per number: lay out the tickets of that number side by side and photograph them.
+                                    Customers see it on the link, and it disappears by itself when the tickets are sold.
+                                </div>
+                                <div>
+                                    <label class="form-label" for="photoNumber">Ticket number in the photo</label>
+                                    <input id="photoNumber" type="text" inputmode="numeric" maxlength="6" wire:model.live.debounce.400ms="photoNumber" class="form-input max-w-xs font-mono text-lg tracking-widest" placeholder="123456">
+                                    <x-input-error :messages="$errors->get('photoNumber')" class="mt-1" />
+                                </div>
+
+                                @if (strlen($photoNumber) === 6)
+                                    @if ($this->photoTickets->isEmpty())
+                                        <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">No ticket {{ $photoNumber }} is on sale for this draw. Add the stock first (Scan, Sets or Range).</div>
+                                    @else
+                                        <div>
+                                            <span class="form-label">Series in the photo</span>
+                                            <div class="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                                                @foreach ($this->photoTickets as $t)
+                                                    <label class="relative flex cursor-pointer items-center justify-center rounded-lg border border-slate-200 py-2 font-mono text-sm font-semibold text-slate-700 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-600 has-[:checked]:text-white" wire:key="ps-{{ $t->id }}">
+                                                        <input type="checkbox" value="{{ $t->series }}" wire:model="photoSeries" class="sr-only">
+                                                        {{ $t->series }}
+                                                        @if ($t->photo_id)<span class="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" title="Has a photo"></span>@endif
+                                                    </label>
+                                                @endforeach
+                                            </div>
+                                            <p class="form-hint">Untick any series that is not in the photo. A green dot means it already has a photo (a new one replaces it).</p>
+                                            <x-input-error :messages="$errors->get('photoSeries')" class="mt-1" />
+                                        </div>
+
+                                        <div x-data="ticketPhoto()" class="space-y-3">
+                                            <div class="flex flex-wrap gap-2">
+                                                <label class="btn-primary cursor-pointer">
+                                                    <input type="file" accept="image/*" capture="environment" class="sr-only" x-on:change="pick($event)">
+                                                    Take photo
+                                                </label>
+                                                <label class="btn-secondary cursor-pointer">
+                                                    <input type="file" accept="image/*" class="sr-only" x-on:change="pick($event)">
+                                                    Choose from gallery
+                                                </label>
+                                            </div>
+                                            <p x-show="busy" x-cloak class="text-sm text-slate-500">Uploading… <span x-text="progress"></span>%</p>
+                                            <p x-show="error" x-cloak x-text="error" class="text-sm text-red-600"></p>
+
+                                            @if ($photo)
+                                                <div class="overflow-hidden rounded-xl border border-slate-200">
+                                                    <img src="{{ $photo->temporaryUrl() }}" alt="New photo" class="max-h-80 w-full bg-slate-100 object-contain">
+                                                </div>
+                                                <button type="button" wire:click="savePhoto" wire:loading.attr="disabled" wire:target="savePhoto" class="btn-primary w-full sm:w-auto">
+                                                    <span wire:loading.remove wire:target="savePhoto">Save photo for {{ $photoNumber }} ({{ count($photoSeries) }} ticket(s))</span>
+                                                    <span wire:loading wire:target="savePhoto">Saving…</span>
+                                                </button>
+                                            @endif
+                                            <x-input-error :messages="$errors->get('photo')" />
+                                        </div>
+
+                                        @php($current = $this->photoTickets->pluck('photo')->filter()->unique('id'))
+                                        @if ($current->isNotEmpty())
+                                            <div>
+                                                <span class="form-label">Photos customers see now</span>
+                                                <div class="flex flex-wrap gap-3">
+                                                    @foreach ($current as $ph)
+                                                        <div class="w-40" wire:key="ph-{{ $ph->id }}">
+                                                            <a href="{{ $ph->url() }}" target="_blank" rel="noopener"><img src="{{ $ph->url() }}" alt="Ticket photo" class="h-28 w-40 rounded-lg object-cover ring-1 ring-slate-200"></a>
+                                                            <div class="mt-1 text-xs text-slate-500">{{ $this->photoTickets->where('photo_id', $ph->id)->pluck('series')->implode(', ') }}</div>
+                                                            <button type="button" wire:click="removePhoto({{ $ph->id }})" wire:confirm="Remove this photo?" class="text-xs font-semibold text-red-600 hover:underline">Remove</button>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+                                        @endif
+                                    @endif
+                                @endif
+                            </div>
+
+                            <div class="lg:col-span-2">
+                                <div class="form-label">Numbers on sale without a photo</div>
+                                @if ($this->numbersWithoutPhoto->isEmpty())
+                                    <p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Every ticket on sale has a photo.</p>
+                                @else
+                                    <div class="grid grid-cols-3 gap-2">
+                                        @foreach ($this->numbersWithoutPhoto as $row)
+                                            <button type="button" wire:click="choosePhotoNumber('{{ $row->number }}')" wire:key="np-{{ $row->number }}"
+                                                    @class(['rounded-lg border px-2 py-1.5 text-center transition', 'border-brand-500 bg-brand-50' => $row->number === $photoNumber, 'border-slate-200 hover:border-brand-300' => $row->number !== $photoNumber])>
+                                                <div class="font-mono text-sm font-semibold">{{ $row->number }}</div>
+                                                <div class="text-[11px] text-slate-500">{{ $row->tickets }} ticket(s)</div>
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                    <p class="form-hint mt-2">{{ number_format($withoutPhoto) }} ticket(s) on sale have no photo. Tap a number to photograph it.</p>
+                                @endif
+                            </div>
+                        </div>
+                    @elseif ($tab === 'range')
                         <form wire:submit="previewRange" class="space-y-5">
                             <div>
                                 <div class="flex items-center justify-between">
@@ -125,13 +274,13 @@
             </div>
 
             {{-- Preview --}}
-            <div class="xl:col-span-2">
+            <div @class(['xl:col-span-2', 'hidden' => $tab === 'photo'])>
                 <div class="card sticky top-20 p-5">
                     <h3 class="text-base font-semibold text-slate-900">Preview</h3>
 
-                    <div wire:loading wire:target="previewRange,previewSet,previewImport" class="py-6 text-sm text-slate-500">Checking tickets…</div>
+                    <div wire:loading wire:target="previewRange,previewSet,previewImport,previewScan" class="py-6 text-sm text-slate-500">Checking tickets…</div>
 
-                    <div wire:loading.remove wire:target="previewRange,previewSet,previewImport">
+                    <div wire:loading.remove wire:target="previewRange,previewSet,previewImport,previewScan">
                         @if ($preview === [])
                             <p class="py-6 text-sm text-slate-500">Fill in the form and press Preview. Nothing is saved until you confirm.</p>
                         @elseif ($preview['blocking_error'])

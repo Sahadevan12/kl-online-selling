@@ -74,6 +74,15 @@
                             @endforeach
                         </div>
 
+                        {{-- Barcode gun --}}
+                        <div class="flex items-center gap-2 px-3 pt-3">
+                            <x-icon name="hash" class="h-5 w-5 shrink-0 text-slate-400" />
+                            <input type="text" autocomplete="off" aria-label="Scan a ticket"
+                                   x-on:keydown.enter.prevent="$wire.scan($event.target.value); $event.target.value = ''"
+                                   placeholder="Scan a ticket with the barcode gun, or type series + number and press Enter"
+                                   class="form-input font-mono text-sm">
+                        </div>
+
                         {{-- Filters --}}
                         <div class="flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center">
                             <div class="flex flex-1 gap-2">

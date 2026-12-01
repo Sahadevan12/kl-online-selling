@@ -7,6 +7,7 @@ enum StockEntryMethod: string
     case Range = 'range';
     case Set = 'set';
     case Import = 'import';
+    case Scan = 'scan';
     case Seed = 'seed';
 
     public function label(): string
@@ -15,6 +16,7 @@ enum StockEntryMethod: string
             self::Range => 'Range entry',
             self::Set => 'Set entry',
             self::Import => 'Excel / CSV import',
+            self::Scan => 'Barcode scan',
             self::Seed => 'Demo data',
         };
     }

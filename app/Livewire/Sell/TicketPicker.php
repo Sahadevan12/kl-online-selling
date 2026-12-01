@@ -12,6 +12,7 @@ use App\Models\SetType;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\TicketHoldService;
+use App\Support\TicketCode;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -264,6 +265,43 @@ class TicketPicker extends Component
         }
 
         $this->attempt(fn () => $holds->holdSet(auth()->user(), $draw, $this->setType, $number));
+    }
+
+    /**
+     * Barcode gun (or typed "WA 123456"): pick the scanned ticket, or its
+     * whole set when a set type is chosen.
+     */
+    public function scan(string $code, TicketHoldService $holds): void
+    {
+        $this->authorize(Permission::SellTickets->value);
+        $draw = $this->draw;
+        $parsed = $draw ? TicketCode::parse($code, $draw->series()) : null;
+
+        if (! $parsed) {
+            $this->notifyError($draw ? "Couldn't read a ticket from \"".mb_substr(trim($code), 0, 40).'". Scan again or type it like WA 123456.' : 'Choose a draw first.');
+
+            return;
+        }
+
+        if ($this->setSeries) {
+            if (! in_array($parsed['series'], $this->setSeries, true)) {
+                $this->notifyError("{$parsed['series']} {$parsed['number']} is not part of a {$this->setType->name}.");
+
+                return;
+            }
+            $this->toggleSet($parsed['number'], $holds);
+
+            return;
+        }
+
+        $ticket = Ticket::query()->where('draw_id', $draw->id)->where('series', $parsed['series'])->where('number', $parsed['number'])->first();
+        if (! $ticket) {
+            $this->notifyError("{$parsed['series']} {$parsed['number']} is not in stock for this draw.");
+
+            return;
+        }
+
+        $this->toggleTicket($ticket->id, $holds);
     }
 
     public function releaseLine(string $group, TicketHoldService $holds): void

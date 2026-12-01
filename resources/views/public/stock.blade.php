@@ -195,6 +195,13 @@
                             <button type="submit" class="rounded-xl bg-violet-100 px-4 text-sm font-semibold text-violet-700">Search</button>
                         </form>
 
+                        @if ($photos['sets'] || $photos['singles'])
+                            <p class="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400 text-white"><x-icon name="camera" class="h-3.5 w-3.5" /></span>
+                                Tap the camera to see the real photo of that ticket.
+                            </p>
+                        @endif
+
                         @if (! $cards || $cards->isEmpty())
                             <div class="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">
                                 {{ $search !== '' ? 'Nothing available ending with '.$search.'.' : 'All '.strtolower($type->name).'s for this draw are sold.' }}
@@ -205,14 +212,18 @@
                                     @php
                                         $key = $type->id.':'.$c->number.($isSingle ? ':'.$c->series : '');
                                         $label = $isSingle ? $c->series.' '.$c->number : $type->name.' '.$c->number;
+                                        $photoUrl = $isSingle ? ($photos['singles'][$c->series.'|'.$c->number] ?? '') : ($photos['sets'][$c->number] ?? '');
                                     @endphp
                                     <button type="button"
                                             class="ticket-card relative rounded-xl border border-slate-200 bg-white px-1 py-2.5 text-center transition hover:border-violet-400"
                                             data-key="{{ $key }}" data-type="{{ $type->id }}" data-number="{{ $c->number }}"
-                                            data-series="{{ $isSingle ? $c->series : '' }}" data-tickets="{{ $ticketsPerCard }}" data-label="{{ $label }}">
+                                            data-series="{{ $isSingle ? $c->series : '' }}" data-tickets="{{ $ticketsPerCard }}" data-label="{{ $label }}" data-photo="{{ $photoUrl }}">
                                         <div class="num font-mono text-base font-bold tracking-wider text-slate-900 sm:text-lg">{{ $c->number }}</div>
                                         <div class="sub text-[10px] text-slate-500">{{ $isSingle ? 'Series '.$c->series : $ticketsPerCard.' tickets' }}</div>
                                         <span class="check absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-white text-violet-700 shadow"><x-icon name="check-circle" class="h-5 w-5" /></span>
+                                        @if ($photoUrl)
+                                            <span class="photo-btn absolute -left-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-white shadow ring-2 ring-white" role="button" aria-label="See the ticket photo" title="See the ticket photo"><x-icon name="camera" class="h-3.5 w-3.5" /></span>
+                                        @endif
                                     </button>
                                 @endforeach
                             </div>
@@ -265,6 +276,10 @@
                             <div class="flex justify-between gap-4"><dt class="text-slate-500">Quantity</dt><dd id="selected-qty" class="font-semibold text-slate-800">0 tickets</dd></div>
                             <div class="flex items-center justify-between gap-4 border-t border-dashed border-slate-200 pt-2"><dt class="font-semibold text-slate-700">Total Amount</dt><dd id="selected-total" class="text-xl font-extrabold text-violet-700">₹0</dd></div>
                         </dl>
+                        <div id="selected-photos-wrap" class="mt-3 hidden">
+                            <div class="mb-1.5 text-xs font-semibold text-slate-500">Photos of your tickets</div>
+                            <div id="selected-photos" class="no-scrollbar flex gap-2 overflow-x-auto"></div>
+                        </div>
                     </section>
 
                     <button type="button" id="open-book" disabled
@@ -357,6 +372,14 @@
         </div>
     </nav>
 
+    {{-- ================= Ticket photo viewer ================= --}}
+    <div id="photo-view" class="fixed inset-0 z-[60] hidden flex-col items-center justify-center bg-slate-950/90 p-4" role="dialog" aria-modal="true" aria-label="Ticket photo">
+        <button type="button" id="photo-close" class="absolute right-3 top-3 rounded-full bg-white/15 p-2 text-white" aria-label="Close"><x-icon name="x" class="h-6 w-6" /></button>
+        <img id="photo-img" src="" alt="Ticket photo" class="max-h-[78vh] max-w-full rounded-xl object-contain shadow-2xl">
+        <div id="photo-caption" class="mt-3 font-mono text-lg font-bold text-white"></div>
+        <div class="mt-1 text-xs text-slate-300">Real photo of the ticket at the shop. Pay and collect at the shop.</div>
+    </div>
+
     {{-- ================= Booking sheet ================= --}}
     @if ($draw && $type)
         <div id="book-sheet" class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-900/50 sm:items-center">
@@ -398,6 +421,33 @@
         const token = @js($token);
         const bookingsKey = 'ld-bk-' + token;
         const fmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+        const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+
+        /* ---------- Ticket photo viewer ---------- */
+        function openPhoto(url, caption) {
+            if (!url) return;
+            $('photo-img').src = url;
+            $('photo-caption').textContent = caption || '';
+            $('photo-view').classList.remove('hidden');
+            $('photo-view').classList.add('flex');
+        }
+        function closePhoto() {
+            $('photo-view').classList.add('hidden');
+            $('photo-view').classList.remove('flex');
+            $('photo-img').src = '';
+        }
+        $('photo-close').addEventListener('click', closePhoto);
+        $('photo-view').addEventListener('click', (e) => { if (e.target.id === 'photo-view') closePhoto(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePhoto(); });
+        const thumb = (url, caption, size) => {
+            const b = el('button', 'shrink-0 overflow-hidden rounded-lg ring-1 ring-slate-200');
+            b.type = 'button';
+            const img = el('img', size + ' object-cover');
+            img.src = url; img.alt = caption || 'Ticket photo'; img.loading = 'lazy';
+            b.append(img);
+            b.addEventListener('click', () => openPhoto(url, caption));
+            return b;
+        };
 
         /* ---------- Tabs (bottom nav, header buttons, side menu) ---------- */
         const tabs = ['home', 'bookings', 'support'];
@@ -423,7 +473,6 @@
         /* ---------- My Bookings ---------- */
         const readBookings = () => { try { return JSON.parse(localStorage.getItem(bookingsKey) || '[]'); } catch (e) { return []; } };
         const badge = { waiting: 'bg-amber-100 text-amber-800', reserved: 'bg-emerald-100 text-emerald-800', done: 'bg-violet-100 text-violet-800', closed: 'bg-slate-100 text-slate-600' };
-        const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 
         async function loadBookings() {
             const list = $('bookings-list');
@@ -449,6 +498,11 @@
                         el('p', 'mt-2 text-xs text-slate-600', b.note));
                     const row = card.children[2];
                     row.append(el('span', 'text-slate-500', b.tickets + ' ticket(s) · ' + b.created), el('span', 'font-bold text-violet-700', b.total));
+                    if (b.photos && b.photos.length) {
+                        const strip = el('div', 'no-scrollbar mt-2 flex gap-2 overflow-x-auto');
+                        b.photos.forEach((url) => strip.append(thumb(url, b.items.join(', '), 'h-16 w-24')));
+                        card.append(strip);
+                    }
                     return card;
                 }));
             } catch (e) {
@@ -505,19 +559,28 @@
                 $('open-book').disabled = sel.length === 0;
                 $('items-input').value = JSON.stringify(sel.map((s) => ({ set_type_id: s.type, number: s.number, series: s.series || null })));
                 $('book-list').replaceChildren(...sel.map((s) => {
-                    const row = el('div', 'flex justify-between rounded-lg bg-violet-50 px-3 py-1.5 font-mono');
-                    row.append(el('span', '', s.label), el('span', 'font-sans font-semibold', fmt.format(s.tickets * price)));
+                    const row = el('div', 'flex items-center gap-2 rounded-lg bg-violet-50 px-3 py-1.5 font-mono');
+                    if (s.photo) row.append(thumb(s.photo, s.label, 'h-8 w-12'));
+                    row.append(el('span', 'flex-1', s.label), el('span', 'font-sans font-semibold', fmt.format(s.tickets * price)));
                     return row;
+                }));
+                const withPhoto = sel.filter((s) => s.photo);
+                $('selected-photos-wrap').classList.toggle('hidden', !withPhoto.length);
+                $('selected-photos').replaceChildren(...withPhoto.map((s) => {
+                    const t = thumb(s.photo, s.label, 'h-16 w-24');
+                    t.title = s.label;
+                    return t;
                 }));
                 updateFloat();
             }
 
-            document.querySelectorAll('.ticket-card').forEach((card) => card.addEventListener('click', () => {
+            document.querySelectorAll('.ticket-card').forEach((card) => card.addEventListener('click', (e) => {
+                if (e.target.closest('.photo-btn')) { openPhoto(card.dataset.photo, card.dataset.label); return; }
                 const key = card.dataset.key;
                 if (has(key)) { sel = sel.filter((s) => s.key !== key); }
                 else {
                     if (sel.length >= max) { alert('You can book up to ' + max + ' items at a time.'); return; }
-                    sel.push({ key, type: Number(card.dataset.type), number: card.dataset.number, series: card.dataset.series, tickets: Number(card.dataset.tickets), label: card.dataset.label });
+                    sel.push({ key, type: Number(card.dataset.type), number: card.dataset.number, series: card.dataset.series, tickets: Number(card.dataset.tickets), label: card.dataset.label, photo: card.dataset.photo || '' });
                 }
                 save(); render();
             }));

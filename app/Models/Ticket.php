@@ -12,7 +12,7 @@ class Ticket extends Model
 {
     protected $fillable = [
         'draw_id', 'series', 'number', 'status', 'held_by', 'hold_expires_at',
-        'hold_group', 'hold_set_type_id', 'reservation_id', 'sale_id', 'stock_batch_id', 'note',
+        'hold_group', 'hold_set_type_id', 'reservation_id', 'sale_id', 'stock_batch_id', 'photo_id', 'note',
     ];
 
     /** Columns cleared whenever a hold (or reservation) ends. */
@@ -45,6 +45,11 @@ class Ticket extends Model
     public function holdSetType(): BelongsTo
     {
         return $this->belongsTo(SetType::class, 'hold_set_type_id');
+    }
+
+    public function photo(): BelongsTo
+    {
+        return $this->belongsTo(TicketPhoto::class, 'photo_id');
     }
 
     public function batch(): BelongsTo

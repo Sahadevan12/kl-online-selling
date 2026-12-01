@@ -200,6 +200,7 @@ class StockIndex extends Component
             ->get();
 
         return view('livewire.stock.stock-index', [
+            'withoutPhoto' => $draw ? Ticket::query()->where('draw_id', $draw->id)->where('status', TicketStatus::Available->value)->whereNull('photo_id')->count() : 0,
             'drawOptions' => $drawOptions,
             'tickets' => $draw ? $this->ticketQuery()->with('holder:id,name')->paginate(self::PER_PAGE) : null,
             'matrix' => $matrix,

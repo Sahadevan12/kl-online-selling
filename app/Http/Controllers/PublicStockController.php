@@ -11,6 +11,7 @@ use App\Models\SetType;
 use App\Models\Ticket;
 use App\Services\CustomerRequestService;
 use App\Services\SettingsService;
+use App\Services\TicketPhotoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,11 @@ class PublicStockController extends Controller
             }
         }
 
+        // Real photos of the tickets on this page (taken once at stock entry).
+        $photos = $draw && $cards && $cards->isNotEmpty()
+            ? app(TicketPhotoService::class)->urlsFor($draw, $cards->pluck('number')->unique()->values()->all())
+            : ['sets' => [], 'singles' => []];
+
         $prizes = $allDraws->pluck('lottery.first_prize')->filter()->unique()->values();
 
         return view('public.stock', [
@@ -90,6 +96,7 @@ class PublicStockController extends Controller
             'bumperTypes' => $bumperTypes,
             'typeSeries' => $typeSeries,
             'cards' => $cards,
+            'photos' => $photos,
             'search' => $search,
             'heroPrize' => $prizes->first(),
             'maxItems' => CustomerRequestService::MAX_ITEMS,

@@ -21,7 +21,7 @@
         <div class="card p-10 text-center text-slate-500">No draws yet. The owner adds lotteries and draws first.</div>
     @else
         {{-- Summary --}}
-        <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             @php
                 $cards = [
                     ['Total', $draw->tickets_count, 'text-slate-900', ''],
@@ -40,6 +40,13 @@
                     <div class="text-xs text-slate-500">{{ inr($count * $draw->face_price) }}</div>
                 </button>
             @endforeach
+            @if ($this->canManage && $draw->acceptsStock())
+                <a href="{{ route('stock.add', ['draw' => $draw->id, 'tab' => 'photo']) }}" wire:navigate class="card p-4 text-left transition hover:border-amber-300">
+                    <div class="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-slate-500"><x-icon name="camera" class="h-3.5 w-3.5" /> Photo missing</div>
+                    <div @class(['mt-1 text-2xl font-bold', 'text-amber-600' => $withoutPhoto, 'text-slate-400' => ! $withoutPhoto])>{{ number_format($withoutPhoto) }}</div>
+                    <div class="text-xs text-slate-500">{{ $withoutPhoto ? 'Add photos' : 'All on sale have photos' }}</div>
+                </a>
+            @endif
         </div>
 
         @unless ($draw->acceptsStock())

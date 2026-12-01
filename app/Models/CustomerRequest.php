@@ -55,7 +55,27 @@ class CustomerRequest extends Model
             'tickets' => $this->ticket_count,
             'total' => inr($this->total_amount),
             'created' => $this->created_at->format('d M, h:i A'),
+            'photos' => $state === 'closed' ? [] : $this->photoUrls(),
         ];
+    }
+
+    /** @return list<string> photos of the requested tickets, if the shop took them */
+    public function photoUrls(): array
+    {
+        return collect($this->items)
+            ->flatMap(fn (array $line) => Ticket::query()
+                ->where('draw_id', $this->draw_id)
+                ->where('number', $line['number'])
+                ->whereIn('series', $line['series'])
+                ->whereNotNull('photo_id')
+                ->with('photo:id,path,updated_at')
+                ->get(['photo_id'])
+                ->map(fn (Ticket $t) => $t->photo?->url()))
+            ->filter()
+            ->unique()
+            ->take(12)
+            ->values()
+            ->all();
     }
 
     protected function casts(): array

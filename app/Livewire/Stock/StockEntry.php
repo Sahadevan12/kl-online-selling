@@ -3,13 +3,17 @@
 namespace App\Livewire\Stock;
 
 use App\Enums\Permission;
+use App\Enums\TicketStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Requests\StockEntryRequest;
 use App\Models\Draw;
 use App\Models\SetType;
 use App\Models\StockBatch;
+use App\Models\Ticket;
+use App\Models\TicketPhoto;
 use App\Services\StockAdjustmentService;
 use App\Services\StockImportService;
+use App\Services\TicketPhotoService;
 use App\Support\StockPreview;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -18,8 +22,9 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 /**
- * Owner screen to add stock to a draw: range, set or file import.
- * Every entry is previewed; nothing is saved until "Confirm".
+ * Owner screen to add stock to a draw: barcode scan, range, set or file
+ * import (every entry is previewed; nothing is saved until "Confirm"), and
+ * ticket photos for the customer link.
  */
 #[Title('Add stock')]
 class StockEntry extends Component
@@ -28,8 +33,10 @@ class StockEntry extends Component
 
     public Draw $draw;
 
-    #[Url(except: 'range')]
-    public string $tab = 'range';
+    public const TABS = ['scan', 'photo', 'set', 'range', 'import'];
+
+    #[Url(except: 'scan')]
+    public string $tab = 'scan';
 
     /** @var list<string> */
     public array $rangeSeries = [];
@@ -45,6 +52,16 @@ class StockEntry extends Component
     /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
     public $upload = null;
 
+    /** Photo tab: the number in the photo and which of its series it shows. */
+    #[Url(as: 'number', except: '')]
+    public string $photoNumber = '';
+
+    /** @var list<string> */
+    public array $photoSeries = [];
+
+    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
+    public $photo = null;
+
     public ?string $previewToken = null;
 
     /** @var array<string, mixed> StockPreview::summary() */
@@ -55,8 +72,12 @@ class StockEntry extends Component
         $this->authorize(Permission::ManageStock->value);
         $this->draw = $draw->load('lottery.setSeries');
 
-        if (! in_array($this->tab, ['range', 'set', 'import'], true)) {
-            $this->tab = 'range';
+        if (! in_array($this->tab, self::TABS, true)) {
+            $this->tab = 'scan';
+        }
+
+        if ($this->photoNumber !== '') {
+            $this->updatedPhotoNumber();
         }
 
         $this->setTypeId = (string) ($this->setTypes->first(fn (SetType $t) => ! $t->isSingle())?->id ?? '');
@@ -65,6 +86,10 @@ class StockEntry extends Component
     /** Any input change invalidates an existing preview. */
     public function updated(string $property): void
     {
+        if (str_starts_with($property, 'photo')) {
+            return;
+        }
+
         if (str_starts_with($property, 'range') || str_starts_with($property, 'set') || $property === 'upload' || $property === 'tab') {
             $this->discardPreview();
         }
@@ -107,6 +132,116 @@ class StockEntry extends Component
         $this->storePreview($service->previewSets($this->draw, SetType::findOrFail((int) $this->setTypeId), $this->setNumbers), $service);
     }
 
+    /** @param  list<string>  $codes */
+    public function previewScan(array $codes, StockImportService $service): void
+    {
+        if (count($codes) > 2000) {
+            $this->dispatch('notify', message: 'Save at most 2,000 scanned tickets at a time.', type: 'error');
+
+            return;
+        }
+
+        $this->storePreview($service->previewScan($this->draw, array_map('strval', $codes)), $service);
+    }
+
+    // ---------------------------------------------------------------
+    // Ticket photos
+    // ---------------------------------------------------------------
+
+    /** Pick every in-stock series of the typed number. */
+    public function updatedPhotoNumber(): void
+    {
+        $this->photoNumber = preg_replace('/\D/', '', $this->photoNumber);
+        unset($this->photoTickets);
+        $this->photoSeries = $this->photoTickets->pluck('series')->all();
+        $this->resetErrorBag();
+    }
+
+    public function choosePhotoNumber(string $number): void
+    {
+        $this->photoNumber = $number;
+        $this->updatedPhotoNumber();
+    }
+
+    /** Tickets of the chosen number that are still in stock. */
+    #[Computed]
+    public function photoTickets()
+    {
+        if (! preg_match('/^\d{6}$/', $this->photoNumber)) {
+            return collect();
+        }
+
+        return Ticket::query()
+            ->where('draw_id', $this->draw->id)
+            ->where('number', $this->photoNumber)
+            ->whereIn('status', [TicketStatus::Available->value, TicketStatus::Held->value])
+            ->with('photo:id,path,updated_at')
+            ->orderBy('series')
+            ->get(['id', 'series', 'number', 'status', 'photo_id']);
+    }
+
+    /** Numbers on sale that have no photo yet. */
+    #[Computed]
+    public function numbersWithoutPhoto()
+    {
+        return Ticket::query()
+            ->where('draw_id', $this->draw->id)
+            ->where('status', TicketStatus::Available->value)
+            ->whereNull('photo_id')
+            ->selectRaw('number, COUNT(*) AS tickets')
+            ->groupBy('number')
+            ->orderBy('number')
+            ->limit(60)
+            ->get();
+    }
+
+    public function savePhoto(TicketPhotoService $photos): void
+    {
+        $this->authorize('manageStock', $this->draw);
+
+        $this->validate([
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
+            'photoNumber' => ['required', 'regex:/^\d{6}$/'],
+            'photoSeries' => ['required', 'array', 'min:1'],
+            'photoSeries.*' => ['string', 'max:4'],
+        ], [
+            'photo.required' => 'Take or choose a photo first.',
+            'photo.image' => 'That file is not a photo.',
+            'photoNumber.required' => 'Enter the 6-digit number shown in the photo.',
+            'photoNumber.regex' => 'Enter the 6-digit number shown in the photo.',
+            'photoSeries.required' => 'Tick the series that are in the photo.',
+        ]);
+
+        try {
+            $saved = $photos->attach($this->draw, $this->photo->getRealPath(), $this->photoNumber, $this->photoSeries, auth()->user());
+        } catch (BusinessRuleException $e) {
+            $this->addError('photo', $e->getMessage());
+
+            return;
+        }
+
+        $done = $this->photoNumber;
+        $count = $saved->tickets()->count();
+        $this->photo = null;
+        unset($this->photoTickets, $this->numbersWithoutPhoto);
+        $this->dispatch('notify', message: "Photo saved for {$done} ({$count} ticket(s)). Customers see it on the link now.");
+
+        // Straight on to the next number without a photo.
+        $next = $this->numbersWithoutPhoto->first()?->number;
+        if ($next) {
+            $this->choosePhotoNumber($next);
+        }
+    }
+
+    public function removePhoto(int $photoId, TicketPhotoService $photos): void
+    {
+        $this->authorize('manageStock', $this->draw);
+        $photo = TicketPhoto::where('draw_id', $this->draw->id)->findOrFail($photoId);
+        $photos->remove($photo, auth()->user());
+        unset($this->photoTickets, $this->numbersWithoutPhoto);
+        $this->dispatch('notify', message: 'Photo removed.');
+    }
+
     public function previewImport(StockImportService $service): void
     {
         $this->validate(StockEntryRequest::importRules(), StockEntryRequest::messagesArray());
@@ -135,6 +270,7 @@ class StockEntry extends Component
 
         $service->forget($this->previewToken, auth()->user());
         $this->reset(['rangeFrom', 'rangeTo', 'setNumbers', 'upload', 'previewToken', 'preview']);
+        $this->dispatch('stock-saved');
         $this->draw->refresh();
 
         $skipped = $preview->validCount() - $batch->ticket_count;
@@ -177,6 +313,7 @@ class StockEntry extends Component
 
         return view('livewire.stock.stock-entry', [
             'counts' => $draw,
+            'withoutPhoto' => Ticket::query()->where('draw_id', $this->draw->id)->where('status', TicketStatus::Available->value)->whereNull('photo_id')->count(),
             'batches' => StockBatch::query()->where('draw_id', $this->draw->id)->with('user:id,name')->withCount('tickets')->latest()->limit(15)->get(),
         ]);
     }

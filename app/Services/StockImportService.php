@@ -12,6 +12,7 @@ use App\Models\StockBatch;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Support\StockPreview;
+use App\Support\TicketCode;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -110,6 +111,33 @@ class StockImportService
         }
 
         return $this->validateRows($draw, $rows, $method, meta: $meta + ['series' => $series]);
+    }
+
+    /**
+     * Scanned tickets (camera or barcode gun): one code per ticket.
+     *
+     * @param  list<string>  $codes  raw scanner text or "SERIES NUMBER"
+     */
+    public function previewScan(Draw $draw, array $codes): StockPreview
+    {
+        $method = StockEntryMethod::Scan;
+        $codes = array_values(array_filter(array_map(fn ($c) => trim((string) $c), $codes), fn ($c) => $c !== ''));
+
+        if ($codes === []) {
+            return StockPreview::blocked($draw->id, $method, 'Scan at least one ticket.');
+        }
+
+        $series = $draw->series();
+        $rows = array_map(function (string $code) use ($series) {
+            $parsed = TicketCode::parse($code, $series);
+
+            // Unreadable codes still show up in the preview with a reason.
+            return $parsed
+                ? ['row' => null, 'series' => $parsed['series'], 'number' => $parsed['number']]
+                : ['row' => null, 'series' => '', 'number' => mb_substr($code, 0, 20)];
+        }, $codes);
+
+        return $this->validateRows($draw, $rows, $method, meta: ['scanned' => count($codes)]);
     }
 
     /**
