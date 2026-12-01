@@ -12,6 +12,7 @@ use App\Services\ActivityLogger;
 use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -39,5 +40,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Catch lazy-loading / mass-assignment mistakes during development.
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        // Behind shared-hosting proxies the request may look like http; keep links on https.
+        if ($this->app->isProduction() && str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
     }
 }
