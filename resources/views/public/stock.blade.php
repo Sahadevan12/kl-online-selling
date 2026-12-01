@@ -11,10 +11,10 @@
 @endphp
 
 <x-layouts.public :title="$shop['name'].' · Lottery booking'">
-<div class="min-h-screen bg-[#f4f1fb] pb-24">
+<div class="min-h-screen bg-[#f4f1fb] pb-24 lg:pb-10">
     {{-- ================= Header ================= --}}
     <header class="rounded-b-[2rem] bg-gradient-to-br from-[#8b3dff] via-[#6d28d9] to-[#4c1d95] pb-24 text-white">
-        <div class="mx-auto flex max-w-xl items-center gap-3 px-4 pt-4">
+        <div class="mx-auto flex max-w-xl items-center gap-3 px-4 pt-4 lg:max-w-6xl">
             <div class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1 shadow-md">
                 @if ($shop['logo'])
                     <img src="{{ $shop['logo'] }}" alt="" class="h-full w-full object-contain">
@@ -37,10 +37,18 @@
                 <p class="flex items-center gap-1 whitespace-nowrap text-[11px] text-violet-100 sm:text-sm">Authorised Lottery Booking <x-icon name="check-circle" class="h-3.5 w-3.5 text-emerald-300" /></p>
             </div>
 
+            <nav class="hidden items-center gap-1 lg:flex">
+                @foreach (['home' => ['home', 'Home'], 'bookings' => ['clipboard', 'My Bookings'], 'support' => ['headset', 'Support']] as $tab => [$icon, $label])
+                    <button type="button" data-go="{{ $tab }}" data-navtop="{{ $tab }}" class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-violet-100 transition hover:bg-white/10">
+                        <x-icon :name="$icon" class="h-5 w-5" />{{ $label }}
+                    </button>
+                @endforeach
+            </nav>
+
         </div>
     </header>
 
-    <div class="mx-auto -mt-20 max-w-xl px-4">
+    <div class="mx-auto -mt-20 max-w-xl px-4 lg:max-w-6xl">
         {{-- ================= Banner ================= --}}
         @if ($shop['banner'])
             <img src="{{ $shop['banner'] }}" alt="{{ $shop['name'] }}" class="aspect-[20/7] w-full rounded-2xl object-cover shadow-xl ring-1 ring-black/5">
@@ -96,30 +104,9 @@
                 </div>
             @endif
 
-            {{-- About us --}}
-            @if ($shop['about'])
-                <section class="mt-4 flex items-center gap-3 overflow-hidden rounded-2xl bg-white p-4 shadow-sm">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-700"><x-icon name="info" class="h-6 w-6" /></span>
-                    <div class="min-w-0 flex-1">
-                        <h2 class="font-bold text-slate-900">About Us</h2>
-                        <p class="mt-0.5 text-xs leading-relaxed text-slate-600 sm:text-sm">{{ $shop['about'] }}</p>
-                    </div>
-                    {{-- Kerala houseboat --}}
-                    <svg viewBox="0 0 120 80" class="h-16 w-24 shrink-0 sm:h-20 sm:w-28" aria-hidden="true">
-                        <path d="M0 64c10-4 20-4 30 0s20 4 30 0 20-4 30 0 20 4 30 0v16H0Z" fill="#c4b5fd" opacity=".55"/>
-                        <path d="M86 50c2-14 4-26 2-38" stroke="#92400e" stroke-width="3" fill="none" stroke-linecap="round"/>
-                        <g fill="#16a34a">
-                            <path d="M88 12c-8-6-18-6-24 0 8-2 16-1 24 0Z"/><path d="M88 12c6-8 16-10 24-6-8 0-16 2-24 6Z"/>
-                            <path d="M88 12c-4 4-6 12-4 18 1-7 2-13 4-18Z"/><path d="M88 12c5 3 9 10 9 17-2-6-5-12-9-17Z"/>
-                        </g>
-                        <path d="M12 56c18 10 60 12 82 0l-4-6H18Z" fill="#78350f"/>
-                        <path d="M22 50c2-12 14-18 32-18s32 6 34 18Z" fill="#d97706"/>
-                        <path d="M34 50V40M46 50V35M58 50V34M70 50V37M80 50V42" stroke="#92400e" stroke-width="1.4"/>
-                        <path d="M22 50h66" stroke="#78350f" stroke-width="2"/>
-                    </svg>
-                </section>
-            @endif
-
+            <div class="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-x-6">
+                {{-- Left (PC): categories, lottery, numbers --}}
+                <div class="contents lg:block lg:min-w-0">
             @if ($categories === [])
                 <div class="mt-4 rounded-2xl bg-white p-10 text-center text-slate-500 shadow-sm">No draws are on sale right now. Please check again later.</div>
             @else
@@ -213,7 +200,7 @@
                                 {{ $search !== '' ? 'Nothing available ending with '.$search.'.' : 'All '.strtolower($type->name).'s for this draw are sold.' }}
                             </div>
                         @else
-                            <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                            <div class="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                                 @foreach ($cards as $c)
                                     @php
                                         $key = $type->id.':'.$c->number.($isSingle ? ':'.$c->series : '');
@@ -235,6 +222,38 @@
                         @endif
                     </section>
 
+                    @endif
+                @endif
+                </div>
+
+                {{-- Right (PC, sticky): about, selection, book --}}
+                <div class="contents lg:sticky lg:top-4 lg:block">
+            {{-- About us --}}
+            @if ($shop['about'])
+                <section class="order-first mt-4 flex items-center gap-3 overflow-hidden rounded-2xl bg-white p-4 shadow-sm">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-700"><x-icon name="info" class="h-6 w-6" /></span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="font-bold text-slate-900">About Us</h2>
+                        <p class="mt-0.5 text-xs leading-relaxed text-slate-600 sm:text-sm">{{ $shop['about'] }}</p>
+                    </div>
+                    {{-- Kerala houseboat --}}
+                    <svg viewBox="0 0 120 80" class="h-16 w-24 shrink-0 sm:h-20 sm:w-28" aria-hidden="true">
+                        <path d="M0 64c10-4 20-4 30 0s20 4 30 0 20-4 30 0 20 4 30 0v16H0Z" fill="#c4b5fd" opacity=".55"/>
+                        <path d="M86 50c2-14 4-26 2-38" stroke="#92400e" stroke-width="3" fill="none" stroke-linecap="round"/>
+                        <g fill="#16a34a">
+                            <path d="M88 12c-8-6-18-6-24 0 8-2 16-1 24 0Z"/><path d="M88 12c6-8 16-10 24-6-8 0-16 2-24 6Z"/>
+                            <path d="M88 12c-4 4-6 12-4 18 1-7 2-13 4-18Z"/><path d="M88 12c5 3 9 10 9 17-2-6-5-12-9-17Z"/>
+                        </g>
+                        <path d="M12 56c18 10 60 12 82 0l-4-6H18Z" fill="#78350f"/>
+                        <path d="M22 50c2-12 14-18 32-18s32 6 34 18Z" fill="#d97706"/>
+                        <path d="M34 50V40M46 50V35M58 50V34M70 50V37M80 50V42" stroke="#92400e" stroke-width="1.4"/>
+                        <path d="M22 50h66" stroke="#78350f" stroke-width="2"/>
+                    </svg>
+                </section>
+            @endif
+
+                @if ($categories !== [])
+                    @if ($draw && $type)
                     {{-- Your selection --}}
                     <section id="selection-card" class="mt-4 rounded-2xl bg-white p-4 shadow-sm">
                         <div class="mb-3 flex items-center justify-between">
@@ -260,11 +279,13 @@
                     "Book" sends your request to the shop; it confirms on WhatsApp and keeps the tickets for you for a few hours. There is no online payment.
                 </p>
                 <p class="mt-3 text-center text-[11px] text-slate-400">Updated {{ now()->format('h:i A, d M') }}. Numbers can sell at the counter at any time.</p>
-            @endif
+                @endif
+                </div>
+            </div>
         </div>
 
         {{-- ======================================================= MY BOOKINGS ======================================================= --}}
-        <div data-tab="bookings" class="hidden">
+        <div data-tab="bookings" class="hidden lg:mx-auto lg:max-w-3xl">
             <section class="mt-4 rounded-2xl bg-white p-4 shadow-sm">
                 <div class="flex items-center justify-between">
                     <h2 class="flex items-center gap-2 text-base font-bold text-slate-900"><x-icon name="clipboard" class="h-5 w-5 text-violet-700" /> My Bookings</h2>
@@ -278,7 +299,7 @@
         </div>
 
         {{-- ======================================================= SUPPORT ======================================================= --}}
-        <div data-tab="support" class="hidden">
+        <div data-tab="support" class="hidden lg:mx-auto lg:max-w-3xl">
             <section class="mt-4 grid grid-cols-2 gap-3">
                 @if ($telNumber)
                     <a href="tel:{{ $telNumber }}" class="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-center shadow-sm">
@@ -317,7 +338,7 @@
 
     {{-- ================= Floating book bar (while the selection card is off screen) ================= --}}
     @if ($draw && $type)
-        <div id="float-book" class="fixed inset-x-0 bottom-[68px] z-30 hidden px-4">
+        <div id="float-book" class="fixed inset-x-0 bottom-[68px] z-30 hidden px-4 lg:!hidden">
             <button type="button" data-scroll-book class="mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-violet-800 px-4 py-3 text-white shadow-xl">
                 <span class="text-sm"><span id="float-count">0</span> selected · <span id="float-total" class="font-bold">₹0</span></span>
                 <span class="flex items-center gap-1 text-sm font-bold">Book <x-icon name="chevron-down" class="h-4 w-4 -rotate-90" /></span>
@@ -326,7 +347,7 @@
     @endif
 
     {{-- ================= Bottom navigation ================= --}}
-    <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <nav class="fixed inset-x-0 bottom-0 z-30 border-t lg:hidden border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div class="mx-auto grid max-w-xl grid-cols-3">
             @foreach (['home' => ['home', 'Home'], 'bookings' => ['clipboard', 'My Bookings'], 'support' => ['headset', 'Support']] as $tab => [$icon, $label])
                 <button type="button" data-go="{{ $tab }}" data-nav="{{ $tab }}" class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-slate-400">
@@ -383,6 +404,11 @@
         function show(tab, scroll = true) {
             if (!tabs.includes(tab)) tab = 'home';
             document.querySelectorAll('[data-tab]').forEach((el) => el.classList.toggle('hidden', el.dataset.tab !== tab));
+            document.querySelectorAll('[data-navtop]').forEach((el) => {
+                el.classList.toggle('bg-white/20', el.dataset.navtop === tab);
+                el.classList.toggle('text-white', el.dataset.navtop === tab);
+                el.classList.toggle('text-violet-100', el.dataset.navtop !== tab);
+            });
             document.querySelectorAll('[data-nav]').forEach((el) => {
                 el.classList.toggle('text-violet-700', el.dataset.nav === tab);
                 el.classList.toggle('text-slate-400', el.dataset.nav !== tab);
