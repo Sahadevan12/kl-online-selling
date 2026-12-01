@@ -37,6 +37,10 @@ class UpdateSettingsRequest extends FormRequest
             'reservation_hours' => ['required', 'integer', 'min:1', 'max:72'],
             'receipt_footer' => ['nullable', 'string', 'max:500'],
             'public_stock_enabled' => ['boolean'],
+            'shop_whatsapp' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
+            'shop_email' => ['nullable', 'email', 'max:120'],
+            'shop_website' => ['nullable', 'url', 'max:200'],
+            'about_text' => ['nullable', 'string', 'max:400'],
         ];
     }
 
@@ -48,6 +52,8 @@ class UpdateSettingsRequest extends FormRequest
         return [
             'upi_id.regex' => 'Enter a valid UPI ID, e.g. shopname@okaxis.',
             'phone.regex' => 'Enter a valid phone number.',
+            'shop_whatsapp.regex' => 'Enter the shop\'s 10-digit WhatsApp number.',
+            'shop_website.url' => 'Enter the full address, e.g. https://www.example.in',
         ];
     }
 

@@ -29,6 +29,8 @@ class LotteryIndex extends Component
 
     public string $face_price = '50.00';
 
+    public string $first_prize = '';
+
     /** Comma / space separated series names as typed. */
     public string $seriesText = '';
 
@@ -80,6 +82,7 @@ class LotteryIndex extends Component
         $this->code = $lottery->code;
         $this->category = $lottery->category->value;
         $this->face_price = (string) $lottery->face_price;
+        $this->first_prize = (string) $lottery->first_prize;
         $this->seriesText = implode(', ', $lottery->series);
         $this->is_active = $lottery->is_active;
 
@@ -122,6 +125,7 @@ class LotteryIndex extends Component
             'code' => strtoupper(trim($this->code)),
             'category' => $this->category,
             'face_price' => $this->face_price,
+            'first_prize' => trim($this->first_prize) ?: null,
             'series' => $this->parsedSeries,
             'is_active' => $this->is_active,
         ];
@@ -210,7 +214,7 @@ class LotteryIndex extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'name', 'code', 'category', 'face_price', 'seriesText', 'is_active', 'partialSeries']);
+        $this->reset(['editingId', 'name', 'code', 'category', 'face_price', 'first_prize', 'seriesText', 'is_active', 'partialSeries']);
         $this->resetValidation();
     }
 

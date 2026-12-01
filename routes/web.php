@@ -38,6 +38,9 @@ Route::redirect('/', '/dashboard');
 Route::get('stock-list/{token}', [PublicStockController::class, 'show'])
     ->middleware('throttle:60,1')
     ->name('public.stock');
+Route::get('stock-list/{token}/bookings', [PublicStockController::class, 'bookings'])
+    ->middleware('throttle:30,1')
+    ->name('public.stock.bookings');
 Route::post('stock-list/{token}/request', [PublicStockController::class, 'submit'])
     ->middleware('throttle:5,1')
     ->name('public.stock.request');

@@ -45,30 +45,30 @@ test('category tabs: singles, half sets and full sets show only what is fully fr
     $anu = employee();
     app(TicketHoldService::class)->holdSingle($anu, $this->draw, $held, SetType::where('name', 'Single')->first());
 
-    $this->get('/stock-list/'.$token)            // Single tab (first)
+    $this->get('/stock-list/'.$token.'?cat=single')
         ->assertOk()
-        ->assertSee('Single')->assertSee('Half set')->assertSee('Full set')
+        ->assertSee('Single')->assertSee('Half Set')->assertSee('Full Set')
         ->assertSee('222222')->assertSee('Series WA')
         ->assertDontSee('333333')                // sold
         ->assertDontSee('444444')                // being sold at the counter
         ->assertDontSee($anu->name)
         ->assertSee('noindex', false);
 
-    $this->get('/stock-list/'.$token.'?type='.typeId('Full set'))
+    $this->get('/stock-list/'.$token.'?cat=full')
         ->assertSee('111111')->assertDontSee('222222');
 
     // Break the full set: it disappears from Full set, but its first 6 series still form a half set.
     \App\Models\Ticket::where(['number' => '111111', 'series' => 'WM'])->update(['status' => 'sold']);
-    $this->get('/stock-list/'.$token.'?type='.typeId('Full set'))->assertDontSee('111111');
-    $this->get('/stock-list/'.$token.'?type='.typeId('Half set'))->assertSee('111111');
+    $this->get('/stock-list/'.$token.'?cat=full')->assertDontSee('111111');
+    $this->get('/stock-list/'.$token.'?cat=half')->assertSee('111111');
 });
 
 test('customers can search by number or last digits', function () {
     $token = enableStockLink();
     stockTickets($this->draw, [['WA', '123456'], ['WB', '993456'], ['WC', '111111']]);
 
-    $this->get('/stock-list/'.$token.'?q=3456')->assertSee('123456')->assertSee('993456')->assertDontSee('111111');
-    $this->get('/stock-list/'.$token.'?q=993456')->assertSee('993456')->assertDontSee('123456');
+    $this->get('/stock-list/'.$token.'?cat=single&q=3456')->assertSee('123456')->assertSee('993456')->assertDontSee('111111');
+    $this->get('/stock-list/'.$token.'?cat=single&q=993456')->assertSee('993456')->assertDontSee('123456');
 });
 
 test('the page offers no online payment', function () {

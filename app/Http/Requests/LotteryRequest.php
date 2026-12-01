@@ -37,6 +37,7 @@ class LotteryRequest extends FormRequest
             'code' => ['required', 'regex:/^[A-Za-z]{1,4}$/', Rule::unique('lotteries', 'code')->ignore($lottery?->id)],
             'category' => ['required', Rule::enum(LotteryCategory::class)],
             'face_price' => ['required', 'numeric', 'min:1', 'max:99999.99', 'decimal:0,2'],
+            'first_prize' => ['nullable', 'string', 'max:40'],
             'series' => ['required', 'array', 'min:1', 'max:24'],
             'series.*' => ['required', 'string', 'regex:/^[A-Z]{1,4}$/', 'distinct'],
             'is_active' => ['boolean'],

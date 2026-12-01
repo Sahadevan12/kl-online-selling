@@ -28,6 +28,13 @@ class SettingsService
         // Public, view-only "available tickets" page shared with customers on WhatsApp.
         'public_stock_enabled' => false,
         'public_stock_token' => '',
+        // Shown on the customer page header.
+        'shop_whatsapp' => '',
+        'shop_email' => '',
+        'shop_website' => '',
+        'about_text' => 'We sell genuine Kerala State Lottery tickets at the printed price. Pick your numbers here and collect them at our shop.',
+        'logo_path' => '',   // relative to public/, set by the logo upload
+        'banner_path' => '', // customer page hero image, relative to public/
     ];
 
     protected const INTEGER_KEYS = ['hold_minutes', 'reservation_hours'];

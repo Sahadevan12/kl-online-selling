@@ -79,6 +79,88 @@
             </div>
         </section>
 
+        {{-- Customer page details --}}
+        <section class="card p-5 sm:p-6">
+            <h3 class="text-base font-semibold text-slate-900">Customer page</h3>
+            <p class="mb-5 text-sm text-slate-500">Shown at the top of the link customers open from WhatsApp.</p>
+
+            <div class="mb-5 flex flex-wrap items-center gap-4">
+                <div class="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                    @if ($logo)
+                        <img src="{{ $logo->temporaryUrl() }}" alt="New logo" class="h-full w-full object-contain">
+                    @elseif ($logo_path)
+                        <img src="{{ asset($logo_path) }}" alt="Shop logo" class="h-full w-full object-contain">
+                    @else
+                        <x-application-logo class="h-10 w-10 text-slate-300" />
+                    @endif
+                </div>
+                <div class="space-y-2">
+                    <input type="file" wire:model="logo" accept="image/png,image/jpeg,image/webp" class="block text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-700">
+                    <div class="flex gap-2">
+                        @if ($logo)
+                            <button type="button" wire:click="saveLogo" class="btn-primary px-3 py-1.5 text-xs">Save logo</button>
+                        @endif
+                        @if ($logo_path)
+                            <button type="button" wire:click="removeLogo" wire:confirm="Remove the logo?" class="btn-secondary px-3 py-1.5 text-xs text-red-600">Remove</button>
+                        @endif
+                    </div>
+                    <p class="form-hint">Square PNG/JPG, up to 1 MB.</p>
+                    <x-input-error :messages="$errors->get('logo')" />
+                </div>
+            </div>
+
+            <div class="mb-6 rounded-xl border border-slate-200 p-4">
+                <div class="form-label">Banner (top of the customer page)</div>
+                <div class="mb-3 aspect-[20/7] w-full max-w-lg overflow-hidden rounded-xl bg-slate-100">
+                    @if ($banner)
+                        <img src="{{ $banner->temporaryUrl() }}" alt="New banner" class="h-full w-full object-cover">
+                    @elseif ($banner_path)
+                        <img src="{{ asset($banner_path) }}" alt="Banner" class="h-full w-full object-cover">
+                    @else
+                        <div class="flex h-full items-center justify-center text-sm text-slate-400">No banner yet: a built-in design is shown</div>
+                    @endif
+                </div>
+                <input type="file" wire:model="banner" accept="image/png,image/jpeg,image/webp" class="block text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-700">
+                <div class="mt-2 flex gap-2">
+                    @if ($banner)
+                        <button type="button" wire:click="saveBanner" class="btn-primary px-3 py-1.5 text-xs">Save banner</button>
+                    @endif
+                    @if ($banner_path)
+                        <button type="button" wire:click="removeBanner" wire:confirm="Remove the banner?" class="btn-secondary px-3 py-1.5 text-xs text-red-600">Remove</button>
+                    @endif
+                </div>
+                <p class="form-hint mt-1">Wide image, about 2000 × 700 px, up to 3 MB. Tickets are sold only at the shop, so avoid wording like "buy online".</p>
+                <x-input-error :messages="$errors->get('banner')" />
+            </div>
+
+            <div class="grid gap-5 sm:grid-cols-2">
+                <div>
+                    <label class="form-label" for="shop_whatsapp">Shop WhatsApp number</label>
+                    <div class="flex">
+                        <span class="inline-flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-3 text-sm text-slate-500">+91</span>
+                        <input id="shop_whatsapp" type="tel" inputmode="numeric" maxlength="10" wire:model="shop_whatsapp" class="form-input rounded-l-none font-mono" placeholder="9876543210">
+                    </div>
+                    <p class="form-hint">Customers' "Book on WhatsApp" messages go to this number.</p>
+                    <x-input-error :messages="$errors->get('shop_whatsapp')" class="mt-1" />
+                </div>
+                <div>
+                    <label class="form-label" for="shop_email">Email</label>
+                    <input id="shop_email" type="email" wire:model="shop_email" class="form-input" placeholder="shop@example.com">
+                    <x-input-error :messages="$errors->get('shop_email')" class="mt-1" />
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="form-label" for="shop_website">Website</label>
+                    <input id="shop_website" type="url" wire:model="shop_website" class="form-input" placeholder="https://www.example.in">
+                    <x-input-error :messages="$errors->get('shop_website')" class="mt-1" />
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="form-label" for="about_text">About us</label>
+                    <textarea id="about_text" rows="2" wire:model="about_text" class="form-input"></textarea>
+                    <x-input-error :messages="$errors->get('about_text')" class="mt-1" />
+                </div>
+            </div>
+        </section>
+
         {{-- Customer stock link --}}
         <section class="card p-5 sm:p-6">
             <h3 class="text-base font-semibold text-slate-900">Customer link: available tickets</h3>

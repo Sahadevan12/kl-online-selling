@@ -73,6 +73,11 @@
                     <p class="form-hint">The printed price. New draws copy it.</p>
                     <x-input-error :messages="$errors->get('face_price')" class="mt-1" />
                 </div>
+                <div class="sm:col-span-6">
+                    <label class="form-label" for="l_prize">First prize <span class="font-normal text-slate-400">(optional, shown to customers)</span></label>
+                    <input id="l_prize" type="text" maxlength="40" wire:model="first_prize" class="form-input" placeholder="₹1 Crore">
+                    <x-input-error :messages="$errors->get('first_prize')" class="mt-1" />
+                </div>
 
                 <div class="sm:col-span-6">
                     <div class="flex items-end justify-between gap-2">

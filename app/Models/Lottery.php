@@ -17,7 +17,7 @@ class Lottery extends Model
     /** @use HasFactory<LotteryFactory> */
     use HasFactory;
 
-    protected $fillable = ['name', 'code', 'category', 'face_price', 'series', 'is_active'];
+    protected $fillable = ['name', 'code', 'category', 'face_price', 'first_prize', 'series', 'is_active'];
 
     protected function casts(): array
     {

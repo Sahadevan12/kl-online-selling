@@ -28,6 +28,7 @@ class LotterySeeder extends Seeder
             'name' => 'Win-Win',
             'category' => LotteryCategory::Weekly,
             'face_price' => 50,
+            'first_prize' => '₹75 Lakh',
             'series' => Lottery::suggestSeries('W', 12),   // WA … WM
             'is_active' => true,
         ]);
@@ -36,6 +37,7 @@ class LotterySeeder extends Seeder
             'name' => 'Karunya',
             'category' => LotteryCategory::Weekly,
             'face_price' => 50,
+            'first_prize' => '₹1 Crore',
             'series' => Lottery::suggestSeries('K', 12),   // KA … KM
             'is_active' => true,
         ]);
@@ -44,6 +46,7 @@ class LotterySeeder extends Seeder
             'name' => 'Christmas New Year Bumper',
             'category' => LotteryCategory::Bumper,
             'face_price' => 400,
+            'first_prize' => '₹20 Crore',
             'series' => Lottery::suggestSeries('X', 10),   // XA … XK
             'is_active' => true,
         ]);
