@@ -1,4 +1,6 @@
 <div>
+    <x-setup-tabs active="lotteries" />
+
     <x-page-header title="Lotteries" subtitle="Kerala State lotteries this shop stocks. The face price is copied to each new draw and is the only selling price.">
         <x-slot name="actions">
             <button type="button" wire:click="create" class="btn-primary"><x-icon name="plus" class="h-4 w-4" /> Add lottery</button>

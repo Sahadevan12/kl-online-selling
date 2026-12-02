@@ -1,4 +1,6 @@
 <div>
+    <x-setup-tabs active="set-types" />
+
     <x-page-header title="Set types" subtitle="A set is the same 6-digit number across several series. Choose which series make up a partial set on each lottery's edit screen.">
         <x-slot name="actions">
             <button type="button" wire:click="create" class="btn-primary"><x-icon name="plus" class="h-4 w-4" /> Add set type</button>

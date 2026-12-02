@@ -1,4 +1,6 @@
 <div>
+    <x-setup-tabs active="draws" />
+
     <x-page-header title="Draws" subtitle="Each draw is one dated issue of a lottery. Sales stop automatically at the sale close time; leftover stock becomes unsold.">
         <x-slot name="actions">
             <button type="button" wire:click="create" class="btn-primary"><x-icon name="plus" class="h-4 w-4" /> Add draw</button>

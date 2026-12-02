@@ -1,7 +1,14 @@
 <div>
-    <x-page-header title="Add stock" :subtitle="$draw->label().' · '.inr($draw->face_price).' per ticket'">
+    <x-stock-tabs :draw="$draw" active="add" />
+
+    <x-page-header title="Add tickets" :subtitle="inr($draw->face_price).' per ticket · sale closes '.$draw->sale_close_at->format('d M, h:i A')">
         <x-slot name="actions">
-            <a href="{{ route('stock.index', ['draw' => $draw->id]) }}" wire:navigate class="btn-secondary">View stock</a>
+            <label class="sr-only" for="switch-draw">Draw</label>
+            <select id="switch-draw" class="form-input w-full font-semibold sm:w-80" onchange="Livewire.navigate(this.value)">
+                @foreach ($drawOptions as $option)
+                    <option value="{{ route('stock.add', ['draw' => $option->id, 'tab' => $tab]) }}" @selected($option->id === $draw->id)>{{ $option->lottery->name }} · {{ $option->draw_number }} · {{ $option->draw_date->format('d M') }}</option>
+                @endforeach
+            </select>
         </x-slot>
     </x-page-header>
 
@@ -26,13 +33,13 @@
             {{-- Entry forms --}}
             <div @class(['card', 'xl:col-span-3' => $tab !== 'photo', 'xl:col-span-5' => $tab === 'photo'])>
                 <div class="flex border-b border-slate-200 px-2" role="tablist">
-                    @foreach (['scan' => 'Scan', 'photo' => 'Photos', 'set' => 'Sets', 'range' => 'Range', 'import' => 'Excel / CSV'] as $key => $label)
-                        <button type="button" role="tab" wire:click="$set('tab', '{{ $key }}')"
+                    @foreach (['type' => ['Type', 'pencil'], 'scan' => ['Scan', 'hash'], 'photo' => ['Photos', 'camera'], 'import' => ['Excel', 'clipboard']] as $key => [$label, $icon])
+                        <button type="button" role="tab" wire:click="$set('tab', '{{ $key }}')" aria-selected="{{ $tab === $key ? 'true' : 'false' }}"
                                 @class([
-                                    '-mb-px border-b-2 px-4 py-3 text-sm font-semibold transition',
+                                    '-mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 px-3 py-3 text-sm font-semibold transition sm:flex-none sm:px-5',
                                     'border-brand-600 text-brand-700' => $tab === $key,
                                     'border-transparent text-slate-500 hover:text-slate-700' => $tab !== $key,
-                                ])>{{ $label }}</button>
+                                ])><x-icon :name="$icon" class="h-4 w-4" />{{ $label }}</button>
                     @endforeach
                 </div>
 
@@ -185,7 +192,15 @@
                                 @endif
                             </div>
                         </div>
-                    @elseif ($tab === 'range')
+                    @elseif ($tab === 'type')
+                        <div class="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                            @foreach (['set' => 'Full / half sets', 'range' => 'Single tickets'] as $mode => $label)
+                                <button type="button" wire:click="$set('typeMode', '{{ $mode }}')"
+                                        @class(['rounded-lg px-3 py-2 text-sm font-semibold transition', 'bg-white text-brand-700 shadow-sm' => $typeMode === $mode, 'text-slate-500 hover:text-slate-700' => $typeMode !== $mode])>{{ $label }}</button>
+                            @endforeach
+                        </div>
+                        @if ($typeMode === 'range')
+                        <p class="mb-4 text-sm text-slate-500">Pick the series, then the first and last number. For a few loose tickets, type them on the <button type="button" wire:click="$set('tab', 'scan')" class="font-semibold text-brand-700 hover:underline">Scan</button> tab like WA 123456.</p>
                         <form wire:submit="previewRange" class="space-y-5">
                             <div>
                                 <div class="flex items-center justify-between">
@@ -224,7 +239,8 @@
                             @endif
                             <button type="submit" class="btn-primary" wire:loading.attr="disabled">Preview</button>
                         </form>
-                    @elseif ($tab === 'set')
+                        @else
+                        <p class="mb-4 text-sm text-slate-500">Type the 6-digit numbers you received as full or half sets. Each number gets one ticket in every series of the set.</p>
                         <form wire:submit="previewSet" class="space-y-5">
                             <div>
                                 <label class="form-label" for="setTypeId">Set type</label>
@@ -251,6 +267,7 @@
                             </div>
                             <button type="submit" class="btn-primary" wire:loading.attr="disabled">Preview</button>
                         </form>
+                        @endif
                     @else
                         <form wire:submit="previewImport" class="space-y-5">
                             <div class="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">

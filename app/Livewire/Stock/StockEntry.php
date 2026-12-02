@@ -26,17 +26,21 @@ use Livewire\WithFileUploads;
  * import (every entry is previewed; nothing is saved until "Confirm"), and
  * ticket photos for the customer link.
  */
-#[Title('Add stock')]
+#[Title('Add tickets')]
 class StockEntry extends Component
 {
     use WithFileUploads;
 
     public Draw $draw;
 
-    public const TABS = ['scan', 'photo', 'set', 'range', 'import'];
+    public const TABS = ['type', 'scan', 'photo', 'import'];
 
-    #[Url(except: 'scan')]
-    public string $tab = 'scan';
+    #[Url(except: 'type')]
+    public string $tab = 'type';
+
+    /** Type tab: full/half sets by number, or single tickets by range. */
+    #[Url(as: 'mode', except: 'set')]
+    public string $typeMode = 'set';
 
     /** @var list<string> */
     public array $rangeSeries = [];
@@ -72,8 +76,16 @@ class StockEntry extends Component
         $this->authorize(Permission::ManageStock->value);
         $this->draw = $draw->load('lottery.setSeries');
 
+        // Old links (?tab=set / ?tab=range) open the Type tab.
+        if (in_array($this->tab, ['set', 'range'], true)) {
+            $this->typeMode = $this->tab;
+            $this->tab = 'type';
+        }
         if (! in_array($this->tab, self::TABS, true)) {
-            $this->tab = 'scan';
+            $this->tab = 'type';
+        }
+        if (! in_array($this->typeMode, ['set', 'range'], true)) {
+            $this->typeMode = 'set';
         }
 
         if ($this->photoNumber !== '') {
@@ -90,7 +102,7 @@ class StockEntry extends Component
             return;
         }
 
-        if (str_starts_with($property, 'range') || str_starts_with($property, 'set') || $property === 'upload' || $property === 'tab') {
+        if (str_starts_with($property, 'range') || str_starts_with($property, 'set') || in_array($property, ['upload', 'tab', 'typeMode'], true)) {
             $this->discardPreview();
         }
     }
@@ -313,6 +325,8 @@ class StockEntry extends Component
 
         return view('livewire.stock.stock-entry', [
             'counts' => $draw,
+            'drawOptions' => Draw::query()->with('lottery:id,name')->open()->where('sale_close_at', '>', now())->orderBy('sale_close_at')->get()
+                ->when(fn ($c) => ! $c->contains('id', $this->draw->id), fn ($c) => $c->prepend($this->draw)),
             'withoutPhoto' => Ticket::query()->where('draw_id', $this->draw->id)->where('status', TicketStatus::Available->value)->whereNull('photo_id')->count(),
             'batches' => StockBatch::query()->where('draw_id', $this->draw->id)->with('user:id,name')->withCount('tickets')->latest()->limit(15)->get(),
         ]);

@@ -50,7 +50,7 @@ test('ticket codes are read from common scanner formats', function () {
 
 test('scanned tickets are previewed and saved as a scan entry', function () {
     Livewire::actingAs(owner())->test(StockEntry::class, ['draw' => $this->draw])
-        ->assertSet('tab', 'scan')
+        ->assertSet('tab', 'type')
         ->call('previewScan', ['WA 111111', 'wb-222222', 'KR735WC333333', 'not a ticket', 'WA 111111'])
         ->assertSet('preview.valid_count', 3)
         ->assertSet('preview.error_count', 2)

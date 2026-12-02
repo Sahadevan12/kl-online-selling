@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Route;
 class Navigation
 {
     /**
-     * @return list<array{label: string, items: list<array{label: string, route: string, icon: string, active: string}>}>
+     * @return list<array{label: string, items: list<array{label: string, route: string, icon: string, active: string|list<string>}>}>
      */
     public static function groups(?User $user): array
     {
@@ -29,11 +29,10 @@ class Navigation
                 ['Customer requests', 'requests.index', 'clipboard', Permission::ManageReservations, 'requests.*'],
                 ['My sales', 'sales.mine', 'receipt', Permission::ViewOwnSales, 'sales.mine'],
             ],
+            // Two sections; each page inside shows a tab bar to the others.
             'Stock' => [
                 ['Stock', 'stock.index', 'archive', Permission::ViewStock, 'stock.*'],
-                ['Draws', 'draws.index', 'calendar', Permission::ManageLotteries, 'draws.*'],
-                ['Lotteries', 'lotteries.index', 'sparkles', Permission::ManageLotteries, 'lotteries.*'],
-                ['Set types', 'set-types.index', 'squares', Permission::ManageLotteries, 'set-types.*'],
+                ['Lottery setup', 'draws.index', 'calendar', Permission::ManageLotteries, ['draws.*', 'lotteries.*', 'set-types.*']],
             ],
             'Reports' => [
                 ['All sales', 'sales.index', 'banknotes', Permission::ViewAllSales, 'sales.index'],
