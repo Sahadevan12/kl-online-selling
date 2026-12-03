@@ -8,6 +8,7 @@ use App\Models\Lottery;
 use App\Models\LotterySetSeries;
 use App\Models\SetType;
 use App\Models\Ticket;
+use App\Support\KeralaLotteries;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -26,6 +27,11 @@ class LotteryIndex extends Component
     public string $code = '';
 
     public string $category = 'weekly';
+
+    /** Weekly: day of week 0–6; bumper: month 1–12 ('' = not set). */
+    public string $draw_day = '';
+
+    public string $draw_month = '';
 
     public string $face_price = '50.00';
 
@@ -81,6 +87,8 @@ class LotteryIndex extends Component
         $this->name = $lottery->name;
         $this->code = $lottery->code;
         $this->category = $lottery->category->value;
+        $this->draw_day = $lottery->draw_day === null ? '' : (string) $lottery->draw_day;
+        $this->draw_month = $lottery->draw_month === null ? '' : (string) $lottery->draw_month;
         $this->face_price = (string) $lottery->face_price;
         $this->first_prize = (string) $lottery->first_prize;
         $this->seriesText = implode(', ', $lottery->series);
@@ -124,6 +132,8 @@ class LotteryIndex extends Component
             'name' => trim($this->name),
             'code' => strtoupper(trim($this->code)),
             'category' => $this->category,
+            'draw_day' => $this->category === 'weekly' && $this->draw_day !== '' ? (int) $this->draw_day : null,
+            'draw_month' => $this->category === 'bumper' && $this->draw_month !== '' ? (int) $this->draw_month : null,
             'face_price' => $this->face_price,
             'first_prize' => trim($this->first_prize) ?: null,
             'series' => $this->parsedSeries,
@@ -184,6 +194,23 @@ class LotteryIndex extends Component
         $this->dispatch('notify', message: 'Lottery saved.');
     }
 
+    /** Add the Kerala lotteries this shop doesn't have yet. Existing ones are left as they are. */
+    public function addKeralaLotteries(): void
+    {
+        $this->authorize('create', Lottery::class);
+
+        $added = [];
+        DB::transaction(function () use (&$added) {
+            foreach (KeralaLotteries::missing() as $data) {
+                $lottery = Lottery::create($data + ['is_active' => true]);
+                log_activity('lottery.created', $lottery, ['code' => $lottery->code]);
+                $added[] = $lottery->name;
+            }
+        });
+
+        $this->dispatch('notify', message: $added ? 'Added '.count($added).' lotteries. Check the price and series of each against a real ticket.' : 'All Kerala lotteries are already added.');
+    }
+
     public function toggleActive(int $id): void
     {
         $lottery = Lottery::findOrFail($id);
@@ -214,14 +241,16 @@ class LotteryIndex extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'name', 'code', 'category', 'face_price', 'first_prize', 'seriesText', 'is_active', 'partialSeries']);
+        $this->reset(['editingId', 'name', 'code', 'category', 'draw_day', 'draw_month', 'face_price', 'first_prize', 'seriesText', 'is_active', 'partialSeries']);
         $this->resetValidation();
     }
 
     public function render()
     {
         return view('livewire.lotteries.lottery-index', [
-            'lotteries' => Lottery::query()->withCount('draws')->orderByDesc('is_active')->orderBy('category')->orderBy('name')->get(),
+            'lotteries' => Lottery::query()->withCount('draws')->orderByDesc('is_active')->orderByDesc('category')
+                ->orderByRaw('(draw_day + 6) % 7')->orderBy('draw_month')->orderBy('name')->get(),
+            'missingCount' => count(KeralaLotteries::missing()),
             'categories' => LotteryCategory::cases(),
         ]);
     }

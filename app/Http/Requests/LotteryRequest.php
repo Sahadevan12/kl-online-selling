@@ -36,6 +36,8 @@ class LotteryRequest extends FormRequest
             'name' => ['required', 'string', 'max:80'],
             'code' => ['required', 'regex:/^[A-Za-z]{1,4}$/', Rule::unique('lotteries', 'code')->ignore($lottery?->id)],
             'category' => ['required', Rule::enum(LotteryCategory::class)],
+            'draw_day' => ['nullable', 'integer', 'between:0,6'],
+            'draw_month' => ['nullable', 'integer', 'between:1,12'],
             'face_price' => ['required', 'numeric', 'min:1', 'max:99999.99', 'decimal:0,2'],
             'first_prize' => ['nullable', 'string', 'max:40'],
             'series' => ['required', 'array', 'min:1', 'max:24'],

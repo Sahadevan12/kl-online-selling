@@ -17,7 +17,9 @@ class Lottery extends Model
     /** @use HasFactory<LotteryFactory> */
     use HasFactory;
 
-    protected $fillable = ['name', 'code', 'category', 'face_price', 'first_prize', 'series', 'is_active'];
+    protected $fillable = ['name', 'code', 'category', 'draw_day', 'draw_month', 'face_price', 'first_prize', 'series', 'is_active'];
+
+    public const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
     protected function casts(): array
     {
@@ -26,7 +28,40 @@ class Lottery extends Model
             'face_price' => 'decimal:2',
             'series' => 'array',
             'is_active' => 'boolean',
+            'draw_day' => 'integer',
+            'draw_month' => 'integer',
         ];
+    }
+
+    /** "Every Monday", "Draw in January" or null. */
+    public function scheduleLabel(): ?string
+    {
+        if ($this->category === LotteryCategory::Weekly && $this->draw_day !== null) {
+            return 'Every '.self::DAYS[$this->draw_day];
+        }
+        if ($this->category === LotteryCategory::Bumper && $this->draw_month) {
+            return 'Draw in '.date('F', mktime(0, 0, 0, $this->draw_month, 1));
+        }
+
+        return null;
+    }
+
+    /**
+     * Next draw date for a weekly lottery whose sales (1:00 PM) haven't
+     * closed yet; null when the day isn't set or it's a bumper.
+     */
+    public function nextDrawDate(): ?\Illuminate\Support\Carbon
+    {
+        if ($this->category !== LotteryCategory::Weekly || $this->draw_day === null) {
+            return null;
+        }
+
+        $date = now()->startOfDay();
+        while ($date->dayOfWeek !== $this->draw_day || $date->copy()->setTime(13, 0)->isPast()) {
+            $date->addDay();
+        }
+
+        return $date;
     }
 
     public function draws(): HasMany

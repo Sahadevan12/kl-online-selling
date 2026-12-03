@@ -10,6 +10,7 @@ use App\Models\Lottery;
 use App\Models\SetType;
 use App\Models\User;
 use App\Services\StockImportService;
+use App\Support\KeralaLotteries;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
@@ -24,39 +25,21 @@ class LotterySeeder extends Seeder
     {
         $owner = User::where('email', 'owner@luckydesk.test')->firstOrFail();
 
-        $winWin = Lottery::updateOrCreate(['code' => 'W'], [
-            'name' => 'Win-Win',
-            'category' => LotteryCategory::Weekly,
-            'face_price' => 50,
-            'first_prize' => '₹75 Lakh',
-            'series' => Lottery::suggestSeries('W', 12),   // WA … WM
-            'is_active' => true,
-        ]);
+        // All Kerala weekly and bumper lotteries (draws only for a few).
+        foreach (KeralaLotteries::all() as $data) {
+            Lottery::firstOrCreate(['code' => $data['code']], $data + ['is_active' => true]);
+        }
 
-        $karunya = Lottery::updateOrCreate(['code' => 'KR'], [
-            'name' => 'Karunya',
-            'category' => LotteryCategory::Weekly,
-            'face_price' => 50,
-            'first_prize' => '₹1 Crore',
-            'series' => Lottery::suggestSeries('K', 12),   // KA … KM
-            'is_active' => true,
-        ]);
-
-        $bumper = Lottery::updateOrCreate(['code' => 'BR'], [
-            'name' => 'Christmas New Year Bumper',
-            'category' => LotteryCategory::Bumper,
-            'face_price' => 400,
-            'first_prize' => '₹20 Crore',
-            'series' => Lottery::suggestSeries('X', 10),   // XA … XK
-            'is_active' => true,
-        ]);
+        $bhagyathara = Lottery::where('code', 'BT')->firstOrFail();
+        $karunya = Lottery::where('code', 'KR')->firstOrFail();
+        $bumper = Lottery::where('code', 'XB')->firstOrFail();
 
         $nextMonday = Carbon::now()->next(Carbon::MONDAY);
         $nextSaturday = Carbon::now()->next(Carbon::SATURDAY);
 
         $draws = [
-            [$winWin, 'W-812', $nextMonday],
-            [$winWin, 'W-813', $nextMonday->copy()->addWeek()],
+            [$bhagyathara, 'BT-31', $nextMonday],
+            [$bhagyathara, 'BT-32', $nextMonday->copy()->addWeek()],
             [$karunya, 'KR-735', $nextSaturday],
             [$karunya, 'KR-736', $nextSaturday->copy()->addWeek()],
             [$bumper, 'BR-106', Carbon::now()->addWeeks(6)->next(Carbon::SATURDAY)],

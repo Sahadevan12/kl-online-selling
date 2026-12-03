@@ -3,7 +3,10 @@
 
     <x-page-header title="Lotteries" subtitle="Kerala State lotteries this shop stocks. The face price is copied to each new draw and is the only selling price.">
         <x-slot name="actions">
-            <button type="button" wire:click="create" class="btn-primary"><x-icon name="plus" class="h-4 w-4" /> Add lottery</button>
+            @if ($missingCount)
+                <button type="button" wire:click="addKeralaLotteries" wire:confirm="Add {{ $missingCount }} Kerala lotteries (weekly and bumper) that are not in your list yet?" class="btn-secondary whitespace-nowrap"><x-icon name="sparkles" class="h-4 w-4" /> Add Kerala lotteries ({{ $missingCount }})</button>
+            @endif
+            <button type="button" wire:click="create" class="btn-primary whitespace-nowrap"><x-icon name="plus" class="h-4 w-4" /> Add lottery</button>
         </x-slot>
     </x-page-header>
 
@@ -18,6 +21,7 @@
                         </div>
                         <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
                             <x-badge :color="$lottery->category === \App\Enums\LotteryCategory::Bumper ? 'violet' : 'blue'">{{ $lottery->category->label() }}</x-badge>
+                            @if ($lottery->scheduleLabel())<span class="font-medium text-slate-700">{{ $lottery->scheduleLabel() }}</span>@endif
                             @unless ($lottery->is_active)<x-badge color="red">Inactive</x-badge>@endunless
                             <span>{{ $lottery->draws_count }} {{ Str::plural('draw', $lottery->draws_count) }}</span>
                         </div>
@@ -52,12 +56,12 @@
             <div class="grid gap-4 sm:grid-cols-6">
                 <div class="sm:col-span-4">
                     <label class="form-label" for="l_name">Name</label>
-                    <input id="l_name" type="text" wire:model="name" class="form-input" placeholder="Win-Win">
+                    <input id="l_name" type="text" wire:model="name" class="form-input" placeholder="Bhagyathara">
                     <x-input-error :messages="$errors->get('name')" class="mt-1" />
                 </div>
                 <div class="sm:col-span-2">
                     <label class="form-label" for="l_code">Code</label>
-                    <input id="l_code" type="text" wire:model="code" maxlength="4" class="form-input font-mono uppercase" placeholder="W">
+                    <input id="l_code" type="text" wire:model="code" maxlength="4" class="form-input font-mono uppercase" placeholder="BT">
                     <x-input-error :messages="$errors->get('code')" class="mt-1" />
                 </div>
                 <div class="sm:col-span-3">
@@ -70,12 +74,34 @@
                     <x-input-error :messages="$errors->get('category')" class="mt-1" />
                 </div>
                 <div class="sm:col-span-3">
+                    @if ($category === 'bumper')
+                        <label class="form-label" for="l_month">Draw month</label>
+                        <select id="l_month" wire:model="draw_month" class="form-input">
+                            <option value="">Not set</option>
+                            @foreach (range(1, 12) as $m)
+                                <option value="{{ $m }}">{{ date('F', mktime(0, 0, 0, $m, 1)) }}</option>
+                            @endforeach
+                        </select>
+                        <x-input-error :messages="$errors->get('draw_month')" class="mt-1" />
+                    @else
+                        <label class="form-label" for="l_day">Draw day</label>
+                        <select id="l_day" wire:model="draw_day" class="form-input">
+                            <option value="">Not set</option>
+                            @foreach (\App\Models\Lottery::DAYS as $d => $dayName)
+                                <option value="{{ $d }}">{{ $dayName }}</option>
+                            @endforeach
+                        </select>
+                        <p class="form-hint">New draws get the next date on this day.</p>
+                        <x-input-error :messages="$errors->get('draw_day')" class="mt-1" />
+                    @endif
+                </div>
+                <div class="sm:col-span-3">
                     <label class="form-label" for="l_price">Face price (₹)</label>
                     <input id="l_price" type="number" step="0.01" min="1" wire:model="face_price" class="form-input">
                     <p class="form-hint">The printed price. New draws copy it.</p>
                     <x-input-error :messages="$errors->get('face_price')" class="mt-1" />
                 </div>
-                <div class="sm:col-span-6">
+                <div class="sm:col-span-3">
                     <label class="form-label" for="l_prize">First prize <span class="font-normal text-slate-400">(optional, shown to customers)</span></label>
                     <input id="l_prize" type="text" maxlength="40" wire:model="first_prize" class="form-input" placeholder="₹1 Crore">
                     <x-input-error :messages="$errors->get('first_prize')" class="mt-1" />
@@ -86,7 +112,7 @@
                         <label class="form-label" for="l_series">Series</label>
                         <button type="button" wire:click="generateSeries" class="mb-1 text-xs font-semibold text-brand-700 hover:underline">Generate from code</button>
                     </div>
-                    <textarea id="l_series" rows="2" wire:model.live.debounce.400ms="seriesText" class="form-input font-mono uppercase" placeholder="WA, WB, WC, WD, WE, WF, WG, WH, WJ, WK, WL, WM"></textarea>
+                    <textarea id="l_series" rows="2" wire:model.live.debounce.400ms="seriesText" class="form-input font-mono uppercase" placeholder="BA, BB, BC, BD, BE, BF, BG, BH, BJ, BK, BL, BM"></textarea>
                     <p class="form-hint">{{ count($this->parsedSeries) }} series. Separate with commas or spaces.</p>
                     <x-input-error :messages="$errors->get('series')" class="mt-1" />
                     <x-input-error :messages="$errors->get('seriesText')" class="mt-1" />

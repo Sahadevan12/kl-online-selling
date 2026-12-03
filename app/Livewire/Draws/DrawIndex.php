@@ -100,6 +100,12 @@ class DrawIndex extends Component
 
         $this->draw_number = app(DrawService::class)->suggestNextNumber($lottery);
         $this->face_price = (string) $lottery->face_price;
+
+        // Weekly lottery with a draw day: next date on that day, sales close 1:00 PM.
+        if ($next = $lottery->nextDrawDate()) {
+            $this->draw_date = $next->toDateString();
+            $this->sale_close_at = $this->draw_date.'T13:00';
+        }
     }
 
     /** Default sale close: 1:00 PM on the draw date (draws are at 3 PM). */
