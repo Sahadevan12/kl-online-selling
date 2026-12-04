@@ -66,6 +66,13 @@ class StockEntry extends Component
     /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
     public $photo = null;
 
+    /** Photo tab list: only the tickets of this stock entry (set after a scan). */
+    #[Url(as: 'batch')]
+    public ?int $photoBatch = null;
+
+    /** Photo tab list: number filter. */
+    public string $photoSearch = '';
+
     public ?string $previewToken = null;
 
     /** @var array<string, mixed> StockPreview::summary() */
@@ -192,6 +199,64 @@ class StockEntry extends Component
             ->get(['id', 'series', 'number', 'status', 'photo_id']);
     }
 
+    /** Tickets in stock for the one-tap photo list: without a photo first. */
+    #[Computed]
+    public function photoList()
+    {
+        $search = preg_replace('/\D/', '', $this->photoSearch);
+
+        return Ticket::query()
+            ->where('draw_id', $this->draw->id)
+            ->whereIn('status', [TicketStatus::Available->value, TicketStatus::Held->value])
+            ->when($this->photoBatch, fn ($q) => $q->where('stock_batch_id', $this->photoBatch))
+            ->when($search !== '', fn ($q) => $q->where('number', 'like', $search.'%'))
+            ->with('photo:id,path,updated_at')
+            ->orderByRaw('photo_id IS NOT NULL')
+            ->orderBy('number')->orderBy('series')
+            ->limit(120)
+            ->get(['id', 'series', 'number', 'status', 'photo_id']);
+    }
+
+    /** One-tap: the uploaded photo is for this one ticket. */
+    public function saveTicketPhoto(int $ticketId, TicketPhotoService $photos): void
+    {
+        $this->authorize('manageStock', $this->draw);
+
+        $ticket = Ticket::query()->where('draw_id', $this->draw->id)
+            ->whereIn('status', [TicketStatus::Available->value, TicketStatus::Held->value])
+            ->find($ticketId);
+        if (! $ticket) {
+            $this->photo = null;
+            $this->dispatch('notify', message: 'That ticket is no longer in stock.', type: 'error');
+
+            return;
+        }
+
+        $this->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:12288']], [
+            'photo.required' => 'Take the photo again.',
+            'photo.image' => 'That file is not a photo.',
+        ]);
+
+        try {
+            $photos->attach($this->draw, $this->photo->getRealPath(), $ticket->number, [$ticket->series], auth()->user());
+        } catch (BusinessRuleException $e) {
+            $this->dispatch('notify', message: $e->getMessage(), type: 'error');
+
+            return;
+        } finally {
+            $this->photo = null;
+        }
+
+        unset($this->photoList, $this->photoTickets, $this->numbersWithoutPhoto);
+        $this->dispatch('notify', message: "Photo saved for {$ticket->series} {$ticket->number}.");
+    }
+
+    public function showAllPhotos(): void
+    {
+        $this->photoBatch = null;
+        unset($this->photoList);
+    }
+
     /** Numbers on sale that have no photo yet. */
     #[Computed]
     public function numbersWithoutPhoto()
@@ -284,6 +349,14 @@ class StockEntry extends Component
         $this->reset(['rangeFrom', 'rangeTo', 'setNumbers', 'upload', 'previewToken', 'preview']);
         $this->dispatch('stock-saved');
         $this->draw->refresh();
+
+        // Scanned tickets: go straight on to taking a photo of each.
+        if ($this->tab === 'scan' && $batch->ticket_count > 0) {
+            $this->tab = 'photo';
+            $this->photoBatch = $batch->id;
+            $this->photoSearch = '';
+            unset($this->photoList);
+        }
 
         $skipped = $preview->validCount() - $batch->ticket_count;
         $this->dispatch('notify', message: "Added {$batch->ticket_count} ticket(s) to {$this->draw->draw_number}.".($skipped ? " {$skipped} were already added by someone else." : ''));

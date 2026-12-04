@@ -23,6 +23,7 @@ use App\Livewire\Sell\TicketPicker;
 use App\Livewire\SetTypes\SetTypeIndex;
 use App\Livewire\Settings\EditSettings;
 use App\Livewire\Stock\StockEntry;
+use App\Livewire\Stock\StockWeek;
 use App\Livewire\Stock\StockIndex;
 use App\Livewire\Users\UserIndex;
 use Illuminate\Support\Facades\Route;
@@ -94,6 +95,7 @@ Route::middleware(['auth'])->group(function () {
     // Owner: stock entry
     Route::middleware('can:'.Permission::ManageStock->value)->group(function () {
         Route::get('stock/template', StockTemplateController::class)->name('stock.template');
+        Route::get('stock/week', StockWeek::class)->name('stock.week');
         Route::get('stock/{draw}/add', StockEntry::class)->name('stock.add');
     });
 

@@ -61,6 +61,16 @@
                                 </span>
                             @endforeach
                         </div>
+                        @php($photos = $r->photoUrls())
+                        @if ($photos)
+                            <div class="mt-3 flex gap-2 overflow-x-auto">
+                                @foreach ($photos as $url)
+                                    <a href="{{ $url }}" target="_blank" rel="noopener" class="shrink-0" title="Open the ticket photo">
+                                        <img src="{{ $url }}" alt="Ticket photo" loading="lazy" class="h-16 w-24 rounded-lg object-cover ring-1 ring-slate-200">
+                                    </a>
+                                @endforeach
+                            </div>
+                        @endif
                         @if ($isNew && $taken)
                             <p class="mt-2 text-xs text-red-600">Already taken: {{ implode(', ', $taken) }}. Decline, or reserve after the customer picks again.</p>
                         @endif

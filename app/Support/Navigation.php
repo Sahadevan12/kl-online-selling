@@ -31,7 +31,7 @@ class Navigation
             ],
             // Two sections; each page inside shows a tab bar to the others.
             'Stock' => [
-                ['Stock', 'stock.index', 'archive', Permission::ViewStock, 'stock.*'],
+                ['Stock', $user->can(Permission::ManageStock->value) ? 'stock.week' : 'stock.index', 'archive', Permission::ViewStock, 'stock.*'],
                 ['Lottery setup', 'draws.index', 'calendar', Permission::ManageLotteries, ['draws.*', 'lotteries.*', 'set-types.*']],
             ],
             'Reports' => [

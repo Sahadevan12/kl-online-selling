@@ -67,6 +67,34 @@ final class KeralaLotteries
         return array_values(array_filter(self::all(), fn (array $l) => ! in_array($l['code'], $codes, true) && ! in_array(self::key($l['name']), $names, true)));
     }
 
+    /**
+     * Add the missing lotteries, and fill the draw day/month of existing
+     * ones with the same name when it isn't set. Returns how many changed.
+     */
+    public static function install(): int
+    {
+        $changed = 0;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use (&$changed) {
+            foreach (self::missing() as $data) {
+                $lottery = Lottery::create($data + ['is_active' => true]);
+                log_activity('lottery.created', $lottery, ['code' => $lottery->code]);
+                $changed++;
+            }
+
+            $byName = collect(self::all())->keyBy(fn (array $l) => self::key($l['name']));
+            foreach (Lottery::query()->whereNull('draw_day')->whereNull('draw_month')->get() as $lottery) {
+                $known = $byName->get(self::key($lottery->name));
+                if ($known && $known['category'] === $lottery->category) {
+                    $lottery->update(['draw_day' => $known['draw_day'], 'draw_month' => $known['draw_month']]);
+                    $changed++;
+                }
+            }
+        });
+
+        return $changed;
+    }
+
     private static function key(string $name): string
     {
         return preg_replace('/[^a-z]/', '', strtolower($name));

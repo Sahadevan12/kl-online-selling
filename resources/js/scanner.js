@@ -162,23 +162,35 @@ export function ticketPhoto() {
         progress: 0,
         error: '',
 
-        async pick(event) {
+        /** Upload the picked photo into the component's `photo` property. */
+        async pick(event, done) {
             const file = event.target.files?.[0];
             event.target.value = '';
             if (!file) return;
             this.error = '';
             this.busy = true;
+            this.progress = 0;
+            let out = file;
             try {
                 const blob = await shrink(file);
-                const out = new File([blob], 'ticket.' + (blob.type === 'image/webp' ? 'webp' : 'jpg'), { type: blob.type });
-                this.$wire.upload('photo', out,
-                    () => { this.busy = false; this.progress = 0; },
-                    () => { this.busy = false; this.error = 'Upload failed. Check the connection and try again.'; },
-                    (e) => { this.progress = e.detail.progress; });
+                out = new File([blob], 'ticket.' + (blob.type === 'image/webp' ? 'webp' : 'jpg'), { type: blob.type });
             } catch (e) {
                 // Fall back to the original file; the server shrinks it too.
-                this.$wire.upload('photo', file, () => { this.busy = false; }, () => { this.busy = false; this.error = 'Upload failed.'; });
             }
+            this.$wire.upload('photo', out,
+                async () => {
+                    this.progress = 100;
+                    if (done) await done();
+                    this.busy = false;
+                    this.progress = 0;
+                },
+                () => { this.busy = false; this.error = 'Upload failed. Check the connection and try again.'; },
+                (e) => { this.progress = e.detail.progress; });
+        },
+
+        /** One tap per ticket: upload, then save it for that ticket. */
+        pickFor(event, ticketId) {
+            return this.pick(event, () => this.$wire.saveTicketPhoto(ticketId));
         },
     };
 }

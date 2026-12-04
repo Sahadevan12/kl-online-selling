@@ -199,16 +199,10 @@ class LotteryIndex extends Component
     {
         $this->authorize('create', Lottery::class);
 
-        $added = [];
-        DB::transaction(function () use (&$added) {
-            foreach (KeralaLotteries::missing() as $data) {
-                $lottery = Lottery::create($data + ['is_active' => true]);
-                log_activity('lottery.created', $lottery, ['code' => $lottery->code]);
-                $added[] = $lottery->name;
-            }
-        });
+        $missing = count(KeralaLotteries::missing());
+        KeralaLotteries::install();
 
-        $this->dispatch('notify', message: $added ? 'Added '.count($added).' lotteries. Check the price and series of each against a real ticket.' : 'All Kerala lotteries are already added.');
+        $this->dispatch('notify', message: $missing ? "Added {$missing} lotteries. Check the price and series of each against a real ticket." : 'All Kerala lotteries are already added.');
     }
 
     public function toggleActive(int $id): void
@@ -249,7 +243,7 @@ class LotteryIndex extends Component
     {
         return view('livewire.lotteries.lottery-index', [
             'lotteries' => Lottery::query()->withCount('draws')->orderByDesc('is_active')->orderByDesc('category')
-                ->orderByRaw('(draw_day + 6) % 7')->orderBy('draw_month')->orderBy('name')->get(),
+                ->orderByRaw('draw_day IS NULL')->orderByRaw('(draw_day + 6) % 7')->orderBy('draw_month')->orderBy('name')->get(),
             'missingCount' => count(KeralaLotteries::missing()),
             'categories' => LotteryCategory::cases(),
         ]);

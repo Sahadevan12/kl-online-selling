@@ -1,10 +1,12 @@
 @props(['draw' => null, 'active' => 'view'])
-{{-- Stock section: Add tickets (owner) | View stock --}}
+{{-- Stock section: This week (owner) | Add tickets (owner, on a draw) | View stock --}}
 @php
     $tabs = [];
     if (auth()->user()?->can(\App\Enums\Permission::ManageStock->value)) {
-        $addDraw = $draw && $draw->acceptsStock() ? $draw : \App\Models\Draw::query()->open()->where('sale_close_at', '>', now())->orderBy('sale_close_at')->first();
-        $tabs[] = ['Add tickets', $addDraw ? route('stock.add', $addDraw) : route('stock.index'), 'plus', $active === 'add'];
+        $tabs[] = ['This week', route('stock.week'), 'calendar', $active === 'week'];
+        if ($draw && $draw->acceptsStock()) {
+            $tabs[] = ['Add tickets', route('stock.add', $draw), 'plus', $active === 'add'];
+        }
     }
     $tabs[] = ['View stock', route('stock.index', array_filter(['draw' => $draw?->id])), 'archive', $active === 'view'];
 @endphp

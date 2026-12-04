@@ -45,7 +45,7 @@
 
                 <div class="p-5">
                     @if ($tab === 'scan')
-                        <div wire:ignore x-data="ticketScanner(@js($draw->series()))" x-on:stock-saved.window="clear()" class="space-y-4">
+                        <div wire:key="panel-scan" wire:ignore x-data="ticketScanner(@js($draw->series()))" x-on:stock-saved.window="clear()" class="space-y-4">
                             <div x-show="running || starting" x-cloak class="relative overflow-hidden rounded-xl bg-slate-900">
                                 <video x-ref="video" playsinline muted class="aspect-[4/3] w-full object-cover"></video>
                                 <div class="pointer-events-none absolute inset-x-[12%] top-1/2 h-1/3 -translate-y-1/2 rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,.35)]"></div>
@@ -98,10 +98,57 @@
                             </button>
                         </div>
                     @elseif ($tab === 'photo')
-                        <div class="grid gap-6 lg:grid-cols-5">
+                        {{-- One tap per ticket: camera opens, photo saves by itself --}}
+                        <div wire:key="panel-photo" x-data="ticketPhoto()" class="mb-8">
+                            <div class="mb-3 flex items-center gap-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-900">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white"><x-icon name="camera" class="h-5 w-5" /></span>
+                                <span>Tap <b>Photo</b> next to a ticket and take its picture. It saves by itself and customers see it when they book that ticket.</span>
+                            </div>
+
+                            <div class="mb-3 flex flex-wrap items-center gap-2">
+                                <input type="text" inputmode="numeric" maxlength="6" wire:model.live.debounce.400ms="photoSearch" class="form-input max-w-48 font-mono" placeholder="Find number" aria-label="Find a ticket number">
+                                @if ($photoBatch)
+                                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">Just scanned</span>
+                                    <button type="button" wire:click="showAllPhotos" class="text-sm font-semibold text-brand-700 hover:underline">Show all tickets</button>
+                                @endif
+                                <span x-show="busy" x-cloak class="text-sm font-semibold text-brand-700">Uploading <span x-text="progress"></span>%…</span>
+                                <span x-show="error" x-cloak x-text="error" class="text-sm text-red-600"></span>
+                            </div>
+
+                            @if ($this->photoList->isEmpty())
+                                <p class="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No tickets in stock{{ $photoSearch !== '' ? ' match '.$photoSearch : '' }}. Scan or type the tickets in first.</p>
+                            @else
+                                <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                                    @foreach ($this->photoList as $t)
+                                        <div wire:key="pt-{{ $t->id }}" @class(['flex items-center gap-3 rounded-xl border p-2', 'border-amber-200 bg-amber-50/40' => ! $t->photo_id, 'border-slate-200' => $t->photo_id])>
+                                            @if ($t->photo)
+                                                <a href="{{ $t->photo->url() }}" target="_blank" rel="noopener" class="shrink-0"><img src="{{ $t->photo->url() }}" alt="Photo of {{ $t->series }} {{ $t->number }}" class="h-12 w-16 rounded-lg object-cover ring-1 ring-slate-200" loading="lazy"></a>
+                                            @else
+                                                <span class="flex h-12 w-16 shrink-0 items-center justify-center rounded-lg bg-white text-amber-500 ring-1 ring-amber-200"><x-icon name="camera" class="h-5 w-5" /></span>
+                                            @endif
+                                            <div class="min-w-0 flex-1 font-mono">
+                                                <div class="text-base font-bold text-slate-900">{{ $t->series }} {{ $t->number }}</div>
+                                                <div class="font-sans text-xs {{ $t->photo_id ? 'text-emerald-700' : 'text-amber-700' }}">{{ $t->photo_id ? 'Photo added' : 'No photo yet' }}</div>
+                                            </div>
+                                            <label @class(['cursor-pointer px-3 py-2 text-sm', 'btn-primary' => ! $t->photo_id, 'btn-secondary' => $t->photo_id]) x-bind:class="busy && 'pointer-events-none opacity-50'">
+                                                <input type="file" accept="image/*" capture="environment" class="sr-only" x-on:change="pickFor($event, {{ $t->id }})">
+                                                {{ $t->photo_id ? 'Retake' : 'Photo' }}
+                                            </label>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                @if ($this->photoList->count() >= 120)
+                                    <p class="mt-2 text-xs text-slate-500">Showing the first 120. Type a number to find others.</p>
+                                @endif
+                            @endif
+                        </div>
+
+                        <details class="rounded-xl border border-slate-200 p-4" @if ($photoNumber !== '') open @endif>
+                            <summary class="cursor-pointer text-sm font-semibold text-slate-700">One photo for several tickets of the same number</summary>
+                        <div class="mt-4 grid gap-6 lg:grid-cols-5">
                             <div class="space-y-4 lg:col-span-3">
                                 <div class="rounded-lg bg-brand-50 p-3 text-sm text-brand-900">
-                                    Take one photo per number: lay out the tickets of that number side by side and photograph them.
+                                    Lay out the tickets of one number side by side and photograph them together.
                                     Customers see it on the link, and it disappears by itself when the tickets are sold.
                                 </div>
                                 <div>
@@ -192,6 +239,7 @@
                                 @endif
                             </div>
                         </div>
+                        </details>
                     @elseif ($tab === 'type')
                         <div class="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
                             @foreach (['set' => 'Full / half sets', 'range' => 'Single tickets'] as $mode => $label)
