@@ -47,6 +47,9 @@ class EditSettings extends Component
 
     public string $about_text = '';
 
+    /** all | weekly | bumper */
+    public string $sells = 'all';
+
     /** Shown only; changed through the logo upload. */
     #[Locked]
     public string $logo_path = '';

@@ -398,7 +398,7 @@ class StockEntry extends Component
 
         return view('livewire.stock.stock-entry', [
             'counts' => $draw,
-            'drawOptions' => Draw::query()->with('lottery:id,name')->open()->where('sale_close_at', '>', now())->orderBy('sale_close_at')->get()
+            'drawOptions' => Draw::query()->soldHere()->with('lottery:id,name')->open()->where('sale_close_at', '>', now())->orderBy('sale_close_at')->get()
                 ->when(fn ($c) => ! $c->contains('id', $this->draw->id), fn ($c) => $c->prepend($this->draw)),
             'withoutPhoto' => Ticket::query()->where('draw_id', $this->draw->id)->where('status', TicketStatus::Available->value)->whereNull('photo_id')->count(),
             'batches' => StockBatch::query()->where('draw_id', $this->draw->id)->with('user:id,name')->withCount('tickets')->latest()->limit(15)->get(),

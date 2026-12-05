@@ -31,6 +31,25 @@
             </div>
         </section>
 
+        {{-- What this shop sells --}}
+        <section class="card p-5 sm:p-6">
+            <h3 class="text-base font-semibold text-slate-900">What this shop sells</h3>
+            <p class="mb-5 text-sm text-slate-500">Only these lotteries show on the stock, sell, draw and customer pages. Past sales are kept.</p>
+
+            <div class="grid gap-3 sm:grid-cols-3">
+                @foreach (\App\Support\ShopLotteries::OPTIONS as $value => $label)
+                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+                        <input type="radio" name="sells" value="{{ $value }}" wire:model="sells" class="mt-0.5 border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <span>
+                            <span class="block font-semibold text-slate-900">{{ $label }}</span>
+                            <span class="block text-xs text-slate-500">{{ ['all' => 'Every Kerala lottery', 'weekly' => 'Bhagyathara to Samrudhi, Monday to Sunday', 'bumper' => 'Christmas, Summer, Vishu, Monsoon, Onam, Pooja'][$value] }}</span>
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+            <x-input-error :messages="$errors->get('sells')" class="mt-2" />
+        </section>
+
         {{-- UPI --}}
         <section class="card p-5 sm:p-6">
             <h3 class="text-base font-semibold text-slate-900">UPI payments at the counter</h3>

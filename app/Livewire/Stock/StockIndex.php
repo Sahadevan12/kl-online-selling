@@ -54,8 +54,8 @@ class StockIndex extends Component
         $this->authorize('viewAny', Ticket::class);
 
         if (! $this->drawId || ! Draw::whereKey($this->drawId)->exists()) {
-            $this->drawId = Draw::query()->open()->orderBy('draw_date')->value('id')
-                ?? Draw::query()->latest('draw_date')->value('id');
+            $this->drawId = Draw::query()->soldHere()->open()->orderBy('draw_date')->value('id')
+                ?? Draw::query()->soldHere()->latest('draw_date')->value('id');
         }
     }
 
@@ -192,7 +192,7 @@ class StockIndex extends Component
                 });
         }
 
-        $drawOptions = Draw::query()
+        $drawOptions = Draw::query()->soldHere()
             ->with('lottery:id,name,code')
             ->where(fn (Builder $q) => $q->open()->orWhere('draw_date', '>=', now()->subDays(45)))
             ->orderByRaw("FIELD(status, '".DrawStatus::OnSale->value."', '".DrawStatus::Draft->value."', '".DrawStatus::Closed->value."', '".DrawStatus::Resulted->value."')")

@@ -6,8 +6,12 @@
     @if ($this->needsSetup)
         <div class="card mb-6 flex flex-col gap-3 p-5 sm:flex-row sm:items-center">
             <div class="flex-1 text-sm text-slate-700">
-                <div class="font-semibold text-slate-900">Set up the weekly lotteries first</div>
-                Adds Bhagyathara (Mon) to Samrudhi (Sun) and the six bumpers, each on its draw day.
+                <div class="font-semibold text-slate-900">Set up your lotteries first</div>
+                @switch(\App\Support\ShopLotteries::mode())
+                    @case('weekly') Adds Bhagyathara (Mon) to Samrudhi (Sun), each on its draw day. @break
+                    @case('bumper') Adds the six bumpers: Christmas New Year, Summer, Vishu, Monsoon, Thiruvonam and Pooja. @break
+                    @default Adds Bhagyathara (Mon) to Samrudhi (Sun) and the six bumpers, each on its draw day.
+                @endswitch
             </div>
             <button type="button" wire:click="addKeralaLotteries" class="btn-primary whitespace-nowrap"><x-icon name="sparkles" class="h-4 w-4" /> Add Kerala lotteries</button>
         </div>

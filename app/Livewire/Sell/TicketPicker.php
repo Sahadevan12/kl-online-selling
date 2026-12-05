@@ -158,7 +158,7 @@ class TicketPicker extends Component
     {
         $onSale = fn (Builder $q) => $q->where('status', DrawStatus::OnSale->value)->where('sale_close_at', '>', now());
 
-        return Lottery::query()->active()
+        return Lottery::query()->active()->soldHere()
             ->whereHas('draws', $onSale)
             ->withMin(['draws as next_close_at' => $onSale], 'sale_close_at')
             ->orderBy('next_close_at')->orderBy('name')

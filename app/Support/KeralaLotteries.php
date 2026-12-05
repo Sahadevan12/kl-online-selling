@@ -64,7 +64,8 @@ final class KeralaLotteries
         $codes = Lottery::query()->pluck('code')->map(fn ($c) => strtoupper($c))->all();
         $names = Lottery::query()->pluck('name')->map(fn ($n) => self::key($n))->all();
 
-        return array_values(array_filter(self::all(), fn (array $l) => ! in_array($l['code'], $codes, true) && ! in_array(self::key($l['name']), $names, true)));
+        return array_values(array_filter(self::all(), fn (array $l) => ShopLotteries::sells($l['category'])
+            && ! in_array($l['code'], $codes, true) && ! in_array(self::key($l['name']), $names, true)));
     }
 
     /**

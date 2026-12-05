@@ -41,6 +41,7 @@ class UpdateSettingsRequest extends FormRequest
             'shop_email' => ['nullable', 'email', 'max:120'],
             'shop_website' => ['nullable', 'url', 'max:200'],
             'about_text' => ['nullable', 'string', 'max:400'],
+            'sells' => ['required', 'in:all,weekly,bumper'],
         ];
     }
 

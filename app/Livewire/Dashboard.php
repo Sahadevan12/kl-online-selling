@@ -49,7 +49,7 @@ class Dashboard extends Component
                 ->with(['customer:id,name,phone', 'draw:id,draw_number'])
                 ->withCount('items')
                 ->latest()->limit(10)->get(),
-            'onSale' => Draw::query()
+            'onSale' => Draw::query()->soldHere()
                 ->where('status', DrawStatus::OnSale->value)
                 ->where('sale_close_at', '>', now())
                 ->with('lottery:id,name')

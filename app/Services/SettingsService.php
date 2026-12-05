@@ -35,6 +35,8 @@ class SettingsService
         'about_text' => 'We sell genuine Kerala State Lottery tickets at the printed price. Pick your numbers here and collect them at our shop.',
         'logo_path' => '',   // relative to public/, set by the logo upload
         'banner_path' => '', // customer page hero image, relative to public/
+        // Lottery categories this shop sells: all, weekly or bumper (ShopLotteries).
+        'sells' => 'all',
     ];
 
     protected const INTEGER_KEYS = ['hold_minutes', 'reservation_hours'];

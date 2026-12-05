@@ -298,6 +298,7 @@ class PublicStockController extends Controller
     private function sellableDraws(): Collection
     {
         return Draw::query()
+            ->soldHere()
             ->with('lottery.setSeries')
             ->where('status', DrawStatus::OnSale->value)
             ->where('sale_close_at', '>', now())

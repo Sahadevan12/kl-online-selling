@@ -45,6 +45,14 @@ class Draw extends Model
     }
 
     /** Draws that still matter at the counter (not final). */
+    /** Only draws of lotteries in the categories this shop sells (Settings). */
+    public function scopeSoldHere(Builder $query): void
+    {
+        if (! \App\Support\ShopLotteries::sellsAll()) {
+            $query->whereHas('lottery', fn (Builder $q) => $q->whereIn('category', \App\Support\ShopLotteries::values()));
+        }
+    }
+
     public function scopeOpen(Builder $query): void
     {
         $query->whereIn('status', [DrawStatus::Draft->value, DrawStatus::OnSale->value]);

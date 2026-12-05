@@ -12,6 +12,7 @@ use App\Models\Lottery;
 use App\Models\Ticket;
 use App\Services\DrawService;
 use App\Support\KeralaLotteries;
+use App\Support\ShopLotteries;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -52,8 +53,8 @@ class StockWeek extends Component
         $from = now()->startOfDay();
         $to = $from->copy()->addDays(6);
 
-        $weekly = Lottery::query()->active()->where('category', LotteryCategory::Weekly->value)->whereNotNull('draw_day')->orderBy('name')->get()->groupBy('draw_day');
-        $draws = Draw::query()->with('lottery')->withStockCounts()
+        $weekly = Lottery::query()->active()->soldHere()->where('category', LotteryCategory::Weekly->value)->whereNotNull('draw_day')->orderBy('name')->get()->groupBy('draw_day');
+        $draws = Draw::query()->soldHere()->with('lottery')->withStockCounts()
             ->whereBetween('draw_date', [$from->toDateString(), $to->toDateString()])
             ->orderBy('sale_close_at')->get();
         $this->attachPhotoMissing($draws);
@@ -83,7 +84,7 @@ class StockWeek extends Component
     #[Computed]
     public function later()
     {
-        $draws = Draw::query()->with('lottery')->withStockCounts()->open()
+        $draws = Draw::query()->soldHere()->with('lottery')->withStockCounts()->open()
             ->where('draw_date', '>', now()->addDays(6)->toDateString())
             ->orderBy('draw_date')->limit(10)->get();
         $this->attachPhotoMissing($draws);
@@ -94,7 +95,12 @@ class StockWeek extends Component
     #[Computed]
     public function needsSetup(): bool
     {
-        return ! Lottery::query()->where('category', LotteryCategory::Weekly->value)->whereNotNull('draw_day')->exists();
+        if (! Lottery::query()->soldHere()->exists()) {
+            return true;
+        }
+
+        return ShopLotteries::sells(LotteryCategory::Weekly)
+            && ! Lottery::query()->where('category', LotteryCategory::Weekly->value)->whereNotNull('draw_day')->exists();
     }
 
     public function addKeralaLotteries(): void

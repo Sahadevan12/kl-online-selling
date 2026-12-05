@@ -74,6 +74,14 @@ class Lottery extends Model
         return $this->hasMany(LotterySetSeries::class);
     }
 
+    /** Only the categories this shop sells (Settings). */
+    public function scopeSoldHere(Builder $query): void
+    {
+        if (! \App\Support\ShopLotteries::sellsAll()) {
+            $query->whereIn('category', \App\Support\ShopLotteries::values());
+        }
+    }
+
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);

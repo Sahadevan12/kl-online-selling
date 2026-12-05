@@ -215,7 +215,7 @@ class DrawIndex extends Component
 
     public function render()
     {
-        $draws = Draw::query()
+        $draws = Draw::query()->soldHere()
             ->with('lottery')
             ->withStockCounts()
             ->when($this->lotteryFilter !== '', fn ($q) => $q->where('lottery_id', $this->lotteryFilter))
@@ -227,7 +227,7 @@ class DrawIndex extends Component
 
         return view('livewire.draws.draw-index', [
             'draws' => $draws,
-            'lotteries' => Lottery::query()->orderBy('name')->get(['id', 'name', 'code', 'is_active']),
+            'lotteries' => Lottery::query()->soldHere()->orderBy('name')->get(['id', 'name', 'code', 'is_active']),
             'statuses' => DrawStatus::cases(),
         ]);
     }

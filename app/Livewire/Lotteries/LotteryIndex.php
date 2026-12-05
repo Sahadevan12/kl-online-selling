@@ -74,6 +74,7 @@ class LotteryIndex extends Component
     {
         $this->authorize('create', Lottery::class);
         $this->resetForm();
+        $this->category = \App\Support\ShopLotteries::categories()[0]->value;
         $this->showForm = true;
     }
 
@@ -242,10 +243,10 @@ class LotteryIndex extends Component
     public function render()
     {
         return view('livewire.lotteries.lottery-index', [
-            'lotteries' => Lottery::query()->withCount('draws')->orderByDesc('is_active')->orderByDesc('category')
+            'lotteries' => Lottery::query()->soldHere()->withCount('draws')->orderByDesc('is_active')->orderByDesc('category')
                 ->orderByRaw('draw_day IS NULL')->orderByRaw('(draw_day + 6) % 7')->orderBy('draw_month')->orderBy('name')->get(),
             'missingCount' => count(KeralaLotteries::missing()),
-            'categories' => LotteryCategory::cases(),
+            'categories' => \App\Support\ShopLotteries::categories(),
         ]);
     }
 }

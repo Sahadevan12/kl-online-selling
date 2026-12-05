@@ -10,6 +10,10 @@
         </x-slot>
     </x-page-header>
 
+    @unless (\App\Support\ShopLotteries::sellsAll())
+        <p class="mb-4 rounded-lg bg-slate-50 px-4 py-2 text-sm text-slate-600">Showing {{ strtolower(\App\Support\ShopLotteries::OPTIONS[\App\Support\ShopLotteries::mode()]) }} lotteries. Change this in <a href="{{ route('settings.edit') }}" wire:navigate class="font-semibold text-brand-700 hover:underline">Settings</a>.</p>
+    @endunless
+
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         @forelse ($lotteries as $lottery)
             <div wire:key="lottery-{{ $lottery->id }}" @class(['card flex flex-col p-5', 'opacity-60' => ! $lottery->is_active])>
