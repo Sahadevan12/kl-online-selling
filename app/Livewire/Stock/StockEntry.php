@@ -100,7 +100,9 @@ class StockEntry extends Component
             $this->updatedPhotoNumber();
         }
 
-        $this->setTypeId = (string) ($this->setTypes->first(fn (SetType $t) => ! $t->isSingle())?->id ?? '');
+        // Full set first (the "Full set" tab and scans as full set), else the first set type.
+        $this->setTypeId = (string) ($this->setTypes->first(fn (SetType $t) => $t->isFullSet())?->id
+            ?? $this->setTypes->first()?->id ?? '');
     }
 
     /** Any input change invalidates an existing preview. */
@@ -162,7 +164,7 @@ class StockEntry extends Component
     public function previewSet(StockImportService $service): void
     {
         $this->validate(StockEntryRequest::setRules(), StockEntryRequest::messagesArray());
-        $this->storePreview($service->previewSets($this->draw, SetType::findOrFail((int) $this->setTypeId), $this->setNumbers), $service);
+        $this->storePreview($service->previewSets($this->draw, SetType::findOrFail((int) $this->setTypeId), $this->setNumbersFromText($this->setNumbers)), $service);
     }
 
     /**
@@ -201,6 +203,61 @@ class StockEntry extends Component
         }
 
         $this->storePreview($service->previewScan($this->draw, $codes), $service);
+    }
+
+    /**
+     * Full set tab: first and last ticket ("KA 991991" … "KA 991999");
+     * every number in between, in every series of the set type.
+     */
+    public function previewSetRange(string $first, string $last, StockImportService $service, ?int $setTypeId = null): void
+    {
+        $type = $this->setTypes->firstWhere('id', (int) ($setTypeId ?: $this->setTypeId));
+        if (! $type) {
+            $this->dispatch('notify', message: 'Choose a set type first.', type: 'error');
+
+            return;
+        }
+
+        $from = $this->ticketNumber($first);
+        $to = trim($last) === '' ? $from : $this->ticketNumber($last);
+        if (! $from) {
+            $this->dispatch('notify', message: 'Type or scan the first ticket, like '.($this->draw->series()[0] ?? 'KA').' 123456.', type: 'error');
+
+            return;
+        }
+        if (! $to) {
+            $this->dispatch('notify', message: "Couldn't read the last ticket. Type it like ".($this->draw->series()[0] ?? 'KA').' 123456, or leave it empty.', type: 'error');
+
+            return;
+        }
+
+        [$a, $b] = [(int) $from, (int) $to];
+        if ($b < $a) {
+            [$a, $b] = [$b, $a];
+        }
+        if ($b - $a + 1 > 1000) {
+            $this->dispatch('notify', message: 'At most 1,000 numbers at a time. Split it into smaller ranges.', type: 'error');
+
+            return;
+        }
+
+        $this->setTypeId = (string) $type->id;
+        $numbers = array_map(fn (int $n) => str_pad((string) $n, 6, '0', STR_PAD_LEFT), range($a, $b));
+        $this->storePreview($service->previewSets($this->draw, $type, $numbers), $service);
+    }
+
+    /** The 6-digit number in "KA 123456", "123456" or a barcode-gun code. */
+    private function ticketNumber(string $text): ?string
+    {
+        $text = trim($text);
+        if (preg_match('/^\d{6}$/', $text)) {
+            return $text;
+        }
+        if ($parsed = TicketCode::parse($text, $this->draw->series())) {
+            return $parsed['number'];
+        }
+
+        return preg_match('/(?<!\d)(\d{6})(?!\d)/', $text, $m) ? $m[1] : null;
     }
 
     /** Single mode: tickets typed one by one as "WA 123456". @param  list<string>  $codes */
@@ -443,6 +500,40 @@ class StockEntry extends Component
         } catch (BusinessRuleException $e) {
             $this->dispatch('notify', message: $e->getMessage(), type: 'error');
         }
+    }
+
+    /**
+     * Numbers from the Full set box. Plain numbers pass through; a line a
+     * barcode gun typed ("WA 123456", "KR735WC654321") gives its number.
+     *
+     * @return list<string>
+     */
+    private function setNumbersFromText(string $text): array
+    {
+        $series = $this->draw->series();
+        $numbers = [];
+
+        foreach (preg_split('/[\r\n,;]+/', $text) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+            if (preg_match('/^[\d\s]+$/', $line)) {
+                array_push($numbers, ...(preg_split('/\s+/', $line, -1, PREG_SPLIT_NO_EMPTY) ?: []));
+
+                continue;
+            }
+            if ($parsed = TicketCode::parse($line, $series)) {
+                $numbers[] = $parsed['number'];
+
+                continue;
+            }
+            preg_match_all('/(?<!\d)\d{6}(?!\d)/', $line, $m);
+            // Nothing readable: keep the text so the preview says what's wrong.
+            array_push($numbers, ...($m[0] ?: [mb_substr($line, 0, 20)]));
+        }
+
+        return array_values(array_unique($numbers));
     }
 
     private function storePreview(StockPreview $preview, StockImportService $service): void

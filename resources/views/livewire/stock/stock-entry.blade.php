@@ -31,7 +31,7 @@
     @else
         <div class="grid gap-6 xl:grid-cols-5">
             {{-- Entry forms --}}
-            <div @class(['card', 'xl:col-span-3' => $tab !== 'photo', 'xl:col-span-5' => $tab === 'photo'])>
+            <div @class(['card min-w-0', 'xl:col-span-3' => $tab !== 'photo', 'xl:col-span-5' => $tab === 'photo'])>
                 <div class="no-scrollbar flex overflow-x-auto border-b border-slate-200 px-2" role="tablist">
                     @foreach (['single' => ['Single', 'ticket'], 'set' => ['Full set', 'squares'], 'range' => ['Range', 'pencil'], 'scan' => ['Scan', 'hash'], 'photo' => ['Photos', 'camera'], 'import' => ['Excel', 'clipboard']] as $key => [$label, $icon])
                         <button type="button" role="tab" wire:click="$set('tab', '{{ $key }}')" aria-selected="{{ $tab === $key ? 'true' : 'false' }}"
@@ -45,27 +45,29 @@
 
                 <div class="p-5">
                     @if ($tab === 'single')
-                        <div wire:key="panel-single" wire:ignore x-data="singleEntry(@js($draw->series()), {{ (float) $draw->face_price }})" x-on:stock-saved.window="clear()" class="space-y-5">
+                        @php($sample = $draw->series()[0] ?? 'KA')
+                        <div wire:key="panel-single" wire:ignore x-data="singleEntry(@js($draw->series()), {{ (float) $draw->face_price }})" x-on:stock-saved.window="clear()" class="space-y-4">
                             <div>
-                                <span class="form-label">1. Series</span>
-                                <div class="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                                    <template x-for="s in series" :key="s">
-                                        <button type="button" x-on:click="pick(s)" x-text="s"
-                                                class="rounded-lg border py-2.5 font-mono text-base font-bold transition"
-                                                :class="current === s ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 text-slate-700 hover:border-brand-300'"></button>
-                                    </template>
-                                </div>
-                            </div>
-                            <div>
-                                <label class="form-label" for="single-number">2. Ticket number (6 digits)</label>
+                                <label class="form-label" for="single-number">Ticket</label>
                                 <div class="flex gap-2">
-                                    <input id="single-number" x-ref="number" type="text" inputmode="numeric" maxlength="6" autocomplete="off"
-                                           x-model="number" x-on:input="number = number.replace(/\D/g, '').slice(0, 6)" x-on:keydown.enter.prevent="add()"
-                                           class="form-input flex-1 font-mono text-2xl tracking-[0.3em]" placeholder="123456">
-                                    <button type="button" x-on:click="add()" class="btn-primary px-6 text-base"><x-icon name="plus" class="h-5 w-5" /> Add</button>
+                                    <input id="single-number" x-ref="number" type="text" autocomplete="off" autocapitalize="characters" maxlength="40"
+                                           x-model="number" x-on:keydown.enter.prevent="add()"
+                                           class="form-input h-14 min-w-0 flex-1 font-mono text-lg uppercase tracking-wider" placeholder="{{ $sample }} 991991">
+                                    <button type="button" x-on:click="running ? stop() : start()" x-bind:disabled="starting"
+                                            :class="running ? 'border-brand-500 bg-brand-100' : 'border-brand-200 bg-white hover:bg-brand-50'"
+                                            class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border text-brand-800 transition" aria-label="Scan tickets" title="Scan tickets"><x-icon name="scan" class="h-6 w-6" /></button>
+                                    <button type="button" x-on:click="add()" class="btn-primary h-14 px-5"><x-icon name="plus" class="h-5 w-5" /><span class="hidden sm:inline">Add</span></button>
                                 </div>
-                                <p x-show="notice" x-cloak x-text="notice" class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"></p>
+                                <p class="form-hint">Type the series and number like {{ $sample }} 123456 and press Add, or tap <x-icon name="scan" class="inline h-4 w-4" /> and scan tickets one after another. A barcode gun works in this box too.</p>
                             </div>
+                            <div x-show="running || starting" x-cloak class="relative overflow-hidden rounded-xl bg-slate-900">
+                                <video x-ref="video" playsinline muted class="aspect-[4/3] w-full object-cover"></video>
+                                <div class="pointer-events-none absolute inset-x-[12%] top-1/2 h-1/3 -translate-y-1/2 rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,.35)]"></div>
+                                <p class="absolute inset-x-0 bottom-2 text-center text-xs font-semibold text-white" x-text="'Scan each ticket. It is added by itself.'"></p>
+                                <button type="button" x-on:click="stop()" class="absolute right-2 top-2 rounded-full bg-white/20 p-1.5 text-white" aria-label="Stop camera"><x-icon name="x" class="h-5 w-5" /></button>
+                            </div>
+                            <p x-show="error" x-cloak x-text="error" class="rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
+                            <p x-show="notice" x-cloak x-text="notice" class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"></p>
 
                             <div>
                                 <div class="mb-2 flex items-center justify-between">
@@ -79,11 +81,11 @@
                                             <button type="button" x-on:click="remove(code)" class="rounded p-0.5 text-brand-600 hover:bg-brand-100" aria-label="Remove"><x-icon name="x" class="h-3.5 w-3.5" /></button>
                                         </span>
                                     </template>
-                                    <p x-show="!codes.length" class="text-sm text-slate-400">Pick a series, type the number and press Add. The series stays selected for the next ticket.</p>
+                                    <p x-show="!codes.length" class="text-sm text-slate-400">No tickets yet.</p>
                                 </div>
                             </div>
 
-                            <button type="button" x-on:click="$wire.previewSingles(codes)" x-bind:disabled="!codes.length" class="btn-primary">
+                            <button type="button" x-on:click="stop(); $wire.previewSingles(codes)" x-bind:disabled="!codes.length" class="btn-primary">
                                 Preview <span x-text="codes.length"></span> ticket(s)
                             </button>
                         </div>
@@ -339,8 +341,38 @@
                             <button type="submit" class="btn-primary" wire:loading.attr="disabled">Preview</button>
                         </form>
                     @elseif ($tab === 'set')
-                        <p class="mb-4 text-sm text-slate-500">Type the 6-digit number once: it is added in every series of the set (a full set is usually 12 tickets). Several numbers at once are fine too.</p>
-                        <form wire:submit="previewSet" class="space-y-5">
+                        @php($sample = $draw->series()[0] ?? 'KA')
+                        <div wire:key="panel-set" x-data="fullSetEntry(@js($draw->series()), @js($this->setTypes->mapWithKeys(fn ($t) => [$t->id => count($t->seriesFor($draw->lottery))])))"
+                             x-on:stock-saved.window="first = ''; last = ''; notice = ''" class="space-y-5">
+                            <p class="text-sm text-slate-500">Type or scan the first and last ticket. Every number from first to last is added in every series of the set. For one number, leave Last ticket empty.</p>
+                            <div wire:ignore class="space-y-4">
+                                <div class="grid gap-4 sm:grid-cols-2">
+                                    @foreach (['first' => ['First ticket', '991991'], 'last' => ['Last ticket', '991999']] as $field => [$label, $num])
+                                        <div>
+                                            <label class="form-label" for="set-{{ $field }}">{{ $label }}</label>
+                                            <div class="flex gap-2">
+                                                <input id="set-{{ $field }}" x-ref="{{ $field }}" type="text" autocomplete="off" autocapitalize="characters" maxlength="40" x-model="{{ $field }}"
+                                                       x-on:keydown.enter.prevent="{{ $field === 'first' ? '$refs.last.focus()' : 'preview()' }}"
+                                                       class="form-input h-14 min-w-0 flex-1 font-mono text-lg uppercase tracking-wider" placeholder="{{ $sample }} {{ $num }}">
+                                                <button type="button" x-on:click="scanInto('{{ $field }}')" x-bind:disabled="starting"
+                                            :class="running && target === '{{ $field }}' ? 'border-brand-500 bg-brand-100' : 'border-brand-200 bg-white hover:bg-brand-50'"
+                                            class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border text-brand-800 transition" aria-label="Scan {{ strtolower($label) }}" title="Scan {{ strtolower($label) }}"><x-icon name="scan" class="h-6 w-6" /></button>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            <div x-show="running || starting" x-cloak class="relative overflow-hidden rounded-xl bg-slate-900">
+                                <video x-ref="video" playsinline muted class="aspect-[4/3] w-full object-cover"></video>
+                                <div class="pointer-events-none absolute inset-x-[12%] top-1/2 h-1/3 -translate-y-1/2 rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,.35)]"></div>
+                                <p class="absolute inset-x-0 bottom-2 text-center text-xs font-semibold text-white" x-text="target === 'first' ? 'Scan the FIRST ticket' : 'Scan the LAST ticket'"></p>
+                                <button type="button" x-on:click="stop()" class="absolute right-2 top-2 rounded-full bg-white/20 p-1.5 text-white" aria-label="Stop camera"><x-icon name="x" class="h-5 w-5" /></button>
+                            </div>
+                            <p x-show="error" x-cloak x-text="error" class="rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
+                            <p x-show="notice" x-cloak x-text="notice" class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"></p>
+
+                                <p x-show="count()" x-cloak x-text="summary()" class="text-sm font-semibold text-slate-700"></p>
+                            </div>
+
                             <div>
                                 <label class="form-label" for="setTypeId">Set type</label>
                                 <select id="setTypeId" wire:model.live="setTypeId" class="form-input">
@@ -348,24 +380,17 @@
                                         <option value="{{ $type->id }}">{{ $type->name }} ({{ $type->sizeLabel() }})</option>
                                     @endforeach
                                 </select>
-                                <x-input-error :messages="$errors->get('setTypeId')" class="mt-1" />
                                 @if ($this->selectedSetSeries)
                                     <div class="mt-2 flex flex-wrap gap-1">
                                         @foreach ($this->selectedSetSeries as $s)
                                             <span class="rounded bg-brand-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-brand-700">{{ $s }}</span>
                                         @endforeach
                                     </div>
-                                    <p class="form-hint">Each number below gets one ticket in each of these series. Change the series used for partial sets on the lottery's edit screen.</p>
                                 @endif
                             </div>
-                            <div>
-                                <label class="form-label" for="setNumbers">Numbers</label>
-                                <textarea id="setNumbers" rows="5" wire:model.live.debounce.400ms="setNumbers" class="form-input font-mono tracking-wider" placeholder="123456&#10;234567, 345678"></textarea>
-                                <p class="form-hint">One or more 6-digit numbers, separated by new lines, commas or spaces.</p>
-                                <x-input-error :messages="$errors->get('setNumbers')" class="mt-1" />
-                            </div>
-                            <button type="submit" class="btn-primary" wire:loading.attr="disabled">Preview</button>
-                        </form>
+
+                            <button type="button" x-on:click="preview()" class="btn-primary" wire:loading.attr="disabled">Preview</button>
+                        </div>
                     @else
                         <form wire:submit="previewImport" class="space-y-5">
                             <div class="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
@@ -393,9 +418,9 @@
                 <div class="card sticky top-20 p-5">
                     <h3 class="text-base font-semibold text-slate-900">Preview</h3>
 
-                    <div wire:loading wire:target="previewRange,previewSet,previewImport,previewScan,previewSingles" class="py-6 text-sm text-slate-500">Checking tickets…</div>
+                    <div wire:loading wire:target="previewRange,previewSet,previewSetRange,previewImport,previewScan,previewSingles" class="py-6 text-sm text-slate-500">Checking tickets…</div>
 
-                    <div wire:loading.remove wire:target="previewRange,previewSet,previewImport,previewScan,previewSingles">
+                    <div wire:loading.remove wire:target="previewRange,previewSet,previewSetRange,previewImport,previewScan,previewSingles">
                         @if ($preview === [] && $lastSaved)
                             <div class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                                 <div class="flex items-center gap-2 font-semibold text-emerald-800"><x-icon name="check-circle" class="h-5 w-5" /> Saved</div>

@@ -57,6 +57,51 @@ test('full set: one number becomes a ticket in every series', function () {
     expect(Ticket::where('number', '123456')->count())->toBe(12);
 });
 
+test('full set box reads codes a barcode gun typed into it', function () {
+    $full = SetType::where('name', 'Full set')->firstOrFail();
+
+    Livewire::actingAs(owner())->test(StockEntry::class, ['draw' => $this->draw])
+        ->set('tab', 'set')
+        ->set('setTypeId', (string) $full->id)
+        ->set('setNumbers', "WA 123456\nKR735WC654321\n111111 222222\nWA 123456")
+        ->call('previewSet')
+        ->assertSet('preview.valid_count', 48)   // 4 numbers × 12 series, repeat ignored
+        ->assertSet('preview.error_count', 0);
+});
+
+test('full set: first and last ticket add every number in between in every series', function () {
+    $full = SetType::where('name', 'Full set')->firstOrFail();
+
+    Livewire::actingAs(owner())->test(StockEntry::class, ['draw' => $this->draw])
+        ->set('tab', 'set')
+        ->assertSee('First ticket')
+        ->assertSee('Last ticket')
+        ->call('previewSetRange', 'WA 991999', 'KR735WC991991', $full->id) // reversed + gun code
+        ->assertSet('preview.valid_count', 108) // 9 numbers × 12 series
+        ->call('confirm');
+
+    expect(Ticket::where('number', '991991')->count())->toBe(12)
+        ->and(Ticket::where('number', '991995')->count())->toBe(12);
+});
+
+test('full set: an empty last ticket means one number; bad input is refused', function () {
+    $full = SetType::where('name', 'Full set')->firstOrFail();
+
+    Livewire::actingAs(owner())->test(StockEntry::class, ['draw' => $this->draw])
+        ->call('previewSetRange', '123456', '', $full->id)
+        ->assertSet('preview.valid_count', 12);
+
+    Livewire::actingAs(owner())->test(StockEntry::class, ['draw' => $this->draw])
+        ->call('previewSetRange', 'WA 12', '', $full->id)
+        ->assertDispatched('notify')
+        ->assertSet('preview', []);
+
+    Livewire::actingAs(owner())->test(StockEntry::class, ['draw' => $this->draw])
+        ->call('previewSetRange', '100000', '102000', $full->id)
+        ->assertDispatched('notify')
+        ->assertSet('preview', []);
+});
+
 test('scan can add each scanned number as a full set', function () {
     $full = SetType::where('name', 'Full set')->firstOrFail();
 

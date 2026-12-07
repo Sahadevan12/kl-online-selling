@@ -1,6 +1,6 @@
 import './bootstrap';
 import Chart from 'chart.js/auto';
-import { singleEntry, ticketPhoto, ticketScanner } from './scanner';
+import { fullSetEntry, setScan, singleEntry, ticketPhoto, ticketScanner } from './scanner';
 
 /*
  * Charts follow the data-viz reference palette (validated light mode):
@@ -143,6 +143,8 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('ticketScanner', ticketScanner);
     window.Alpine.data('ticketPhoto', ticketPhoto);
     window.Alpine.data('singleEntry', singleEntry);
+    window.Alpine.data('setScan', setScan);
+    window.Alpine.data('fullSetEntry', fullSetEntry);
     window.Alpine.data('luckyChart', (kind, data) => ({
         chart: null,
         init() {
