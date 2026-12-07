@@ -3,6 +3,7 @@
 namespace App\Livewire\Stock;
 
 use App\Enums\Permission;
+use App\Enums\StockEntryMethod;
 use App\Enums\TicketStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Requests\StockEntryRequest;
@@ -15,6 +16,7 @@ use App\Services\StockAdjustmentService;
 use App\Services\StockImportService;
 use App\Services\TicketPhotoService;
 use App\Support\StockPreview;
+use App\Support\TicketCode;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -33,14 +35,14 @@ class StockEntry extends Component
 
     public Draw $draw;
 
-    public const TABS = ['type', 'scan', 'photo', 'import'];
+    /** Add modes like the agent apps: Single, Full set, Range, Scan; then Photos and Excel. */
+    public const TABS = ['single', 'set', 'range', 'scan', 'photo', 'import'];
 
-    #[Url(except: 'type')]
-    public string $tab = 'type';
+    #[Url(except: 'single')]
+    public string $tab = 'single';
 
-    /** Type tab: full/half sets by number, or single tickets by range. */
-    #[Url(as: 'mode', except: 'set')]
-    public string $typeMode = 'set';
+    /** Shown after a save: added, skipped and value. */
+    public array $lastSaved = [];
 
     /** @var list<string> */
     public array $rangeSeries = [];
@@ -75,6 +77,9 @@ class StockEntry extends Component
 
     public ?string $previewToken = null;
 
+    /** Rows the confirmed preview skipped (duplicates, bad codes). */
+    private ?int $previewErrorCount = null;
+
     /** @var array<string, mixed> StockPreview::summary() */
     public array $preview = [];
 
@@ -83,16 +88,12 @@ class StockEntry extends Component
         $this->authorize(Permission::ManageStock->value);
         $this->draw = $draw->load('lottery.setSeries');
 
-        // Old links (?tab=set / ?tab=range) open the Type tab.
-        if (in_array($this->tab, ['set', 'range'], true)) {
-            $this->typeMode = $this->tab;
-            $this->tab = 'type';
+        // Older links: ?tab=type[&mode=range] opened the set or range form.
+        if ($this->tab === 'type') {
+            $this->tab = request()->query('mode') === 'range' ? 'range' : 'set';
         }
         if (! in_array($this->tab, self::TABS, true)) {
-            $this->tab = 'type';
-        }
-        if (! in_array($this->typeMode, ['set', 'range'], true)) {
-            $this->typeMode = 'set';
+            $this->tab = 'single';
         }
 
         if ($this->photoNumber !== '') {
@@ -109,8 +110,9 @@ class StockEntry extends Component
             return;
         }
 
-        if (str_starts_with($property, 'range') || str_starts_with($property, 'set') || in_array($property, ['upload', 'tab', 'typeMode'], true)) {
+        if (str_starts_with($property, 'range') || str_starts_with($property, 'set') || in_array($property, ['upload', 'tab'], true)) {
             $this->discardPreview();
+            $this->lastSaved = [];
         }
     }
 
@@ -132,6 +134,18 @@ class StockEntry extends Component
         return $type ? $type->seriesFor($this->draw->lottery) : [];
     }
 
+    /** After a save: photograph just the tickets of that entry. */
+    public function photographLast(): void
+    {
+        if ($this->lastSaved) {
+            $this->tab = 'photo';
+            $this->photoBatch = $this->lastSaved['batch'];
+            $this->photoSearch = '';
+            $this->lastSaved = [];
+            unset($this->photoList);
+        }
+    }
+
     public function toggleAllSeries(): void
     {
         $all = $this->draw->series();
@@ -151,8 +165,13 @@ class StockEntry extends Component
         $this->storePreview($service->previewSets($this->draw, SetType::findOrFail((int) $this->setTypeId), $this->setNumbers), $service);
     }
 
-    /** @param  list<string>  $codes */
-    public function previewScan(array $codes, StockImportService $service): void
+    /**
+     * Scanned codes. $as = 'single' adds each scanned ticket; 'set' adds
+     * the scanned number in every series of the chosen set type.
+     *
+     * @param  list<string>  $codes
+     */
+    public function previewScan(array $codes, StockImportService $service, string $as = 'single', ?int $setTypeId = null): void
     {
         if (count($codes) > 2000) {
             $this->dispatch('notify', message: 'Save at most 2,000 scanned tickets at a time.', type: 'error');
@@ -160,7 +179,40 @@ class StockEntry extends Component
             return;
         }
 
-        $this->storePreview($service->previewScan($this->draw, array_map('strval', $codes)), $service);
+        $codes = array_map('strval', $codes);
+
+        if ($as === 'set') {
+            $type = $this->setTypes->firstWhere('id', (int) ($setTypeId ?: $this->setTypeId));
+            if (! $type) {
+                $this->dispatch('notify', message: 'Choose a set type first.', type: 'error');
+
+                return;
+            }
+            $series = $this->draw->series();
+            $numbers = collect($codes)->map(fn ($c) => TicketCode::parse($c, $series)['number'] ?? null)->filter()->unique()->values()->all();
+            if ($numbers === []) {
+                $this->dispatch('notify', message: "Couldn't read a ticket number from the scanned codes.", type: 'error');
+
+                return;
+            }
+            $this->storePreview($service->previewSets($this->draw, $type, $numbers), $service);
+
+            return;
+        }
+
+        $this->storePreview($service->previewScan($this->draw, $codes), $service);
+    }
+
+    /** Single mode: tickets typed one by one as "WA 123456". @param  list<string>  $codes */
+    public function previewSingles(array $codes, StockImportService $service): void
+    {
+        if (count($codes) > 2000) {
+            $this->dispatch('notify', message: 'Save at most 2,000 tickets at a time.', type: 'error');
+
+            return;
+        }
+
+        $this->storePreview($service->previewScan($this->draw, array_map('strval', $codes), StockEntryMethod::Single), $service);
     }
 
     // ---------------------------------------------------------------
@@ -346,9 +398,18 @@ class StockEntry extends Component
         }
 
         $service->forget($this->previewToken, auth()->user());
+        $this->previewErrorCount = (int) ($this->preview['error_count'] ?? 0);
         $this->reset(['rangeFrom', 'rangeTo', 'setNumbers', 'upload', 'previewToken', 'preview']);
         $this->dispatch('stock-saved');
         $this->draw->refresh();
+
+        $skipped = $preview->validCount() - $batch->ticket_count;
+        $this->lastSaved = [
+            'added' => $batch->ticket_count,
+            'skipped' => ($this->previewErrorCount ?? 0) + $skipped,
+            'value' => inr($batch->ticket_count * $this->draw->face_price),
+            'batch' => $batch->id,
+        ];
 
         // Scanned tickets: go straight on to taking a photo of each.
         if ($this->tab === 'scan' && $batch->ticket_count > 0) {
@@ -358,8 +419,7 @@ class StockEntry extends Component
             unset($this->photoList);
         }
 
-        $skipped = $preview->validCount() - $batch->ticket_count;
-        $this->dispatch('notify', message: "Added {$batch->ticket_count} ticket(s) to {$this->draw->draw_number}.".($skipped ? " {$skipped} were already added by someone else." : ''));
+        $this->dispatch('notify', message: "{$batch->ticket_count} ticket(s) added, {$this->lastSaved['skipped']} skipped, total {$this->lastSaved['value']}.");
     }
 
     public function discardPreview(): void
@@ -388,6 +448,7 @@ class StockEntry extends Component
     private function storePreview(StockPreview $preview, StockImportService $service): void
     {
         $this->discardPreview();
+        $this->lastSaved = [];
         $this->preview = $preview->summary();
         $this->previewToken = $preview->canCommit() ? $service->remember($preview, auth()->user()) : null;
     }

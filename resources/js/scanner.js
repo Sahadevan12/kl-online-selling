@@ -206,3 +206,41 @@ async function shrink(file, maxSide = 1600) {
     if (webp && webp.type === 'image/webp') return webp;
     return await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
 }
+
+/**
+ * Single mode (like the agent apps): tap a series, type the 6-digit
+ * number, Add. The series stays picked for the next ticket.
+ */
+export function singleEntry(series, price) {
+    return {
+        series,
+        current: series[0] ?? '',
+        number: '',
+        codes: [],
+        notice: '',
+        price: Number(price) || 0,
+
+        pick(s) {
+            this.current = s;
+            this.$nextTick(() => this.$refs.number.focus());
+        },
+        add() {
+            if (!this.current) { this.notice = 'Pick a series first.'; return; }
+            if (!/^\d{6}$/.test(this.number)) { this.notice = 'The ticket number must be exactly 6 digits.'; this.$refs.number.focus(); return; }
+            const code = this.current + ' ' + this.number;
+            if (this.codes.includes(code)) {
+                this.notice = code + ' is already in the list.';
+            } else {
+                this.codes.unshift(code);
+                this.notice = 'Added ' + code;
+            }
+            this.number = '';
+            this.$refs.number.focus();
+        },
+        remove(code) { this.codes = this.codes.filter((c) => c !== code); },
+        clear() { this.codes = []; this.notice = ''; this.number = ''; },
+        money(n) {
+            return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n * this.price);
+        },
+    };
+}

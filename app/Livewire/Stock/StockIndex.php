@@ -131,6 +131,21 @@ class StockIndex extends Component
         $this->run(fn () => $service->remove($this->draw, $this->selectedIds(), auth()->user()), 'removed from stock');
     }
 
+    /** Delete one ticket entered by mistake (only if it was never sold). */
+    public function removeTicket(int $ticketId, StockAdjustmentService $service): void
+    {
+        $this->authorizeManage();
+        $this->run(fn () => $service->remove($this->draw, [$ticketId], auth()->user()), 'removed from stock');
+    }
+
+    /** Delete a whole set: every unsold ticket of this number in the draw. */
+    public function removeSet(string $number, StockAdjustmentService $service): void
+    {
+        $this->authorizeManage();
+        $ids = Ticket::query()->where('draw_id', $this->draw->id)->where('number', $number)->pluck('id')->all();
+        $this->run(fn () => $service->remove($this->draw, $ids, auth()->user()), "of {$number} removed from stock");
+    }
+
     private function run(callable $action, string $verb): void
     {
         try {

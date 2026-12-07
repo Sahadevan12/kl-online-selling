@@ -32,11 +32,11 @@
         <div class="grid gap-6 xl:grid-cols-5">
             {{-- Entry forms --}}
             <div @class(['card', 'xl:col-span-3' => $tab !== 'photo', 'xl:col-span-5' => $tab === 'photo'])>
-                <div class="flex border-b border-slate-200 px-2" role="tablist">
-                    @foreach (['type' => ['Type', 'pencil'], 'scan' => ['Scan', 'hash'], 'photo' => ['Photos', 'camera'], 'import' => ['Excel', 'clipboard']] as $key => [$label, $icon])
+                <div class="no-scrollbar flex overflow-x-auto border-b border-slate-200 px-2" role="tablist">
+                    @foreach (['single' => ['Single', 'ticket'], 'set' => ['Full set', 'squares'], 'range' => ['Range', 'pencil'], 'scan' => ['Scan', 'hash'], 'photo' => ['Photos', 'camera'], 'import' => ['Excel', 'clipboard']] as $key => [$label, $icon])
                         <button type="button" role="tab" wire:click="$set('tab', '{{ $key }}')" aria-selected="{{ $tab === $key ? 'true' : 'false' }}"
                                 @class([
-                                    '-mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 px-3 py-3 text-sm font-semibold transition sm:flex-none sm:px-5',
+                                    '-mb-px flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition sm:px-4',
                                     'border-brand-600 text-brand-700' => $tab === $key,
                                     'border-transparent text-slate-500 hover:text-slate-700' => $tab !== $key,
                                 ])><x-icon :name="$icon" class="h-4 w-4" />{{ $label }}</button>
@@ -44,7 +44,50 @@
                 </div>
 
                 <div class="p-5">
-                    @if ($tab === 'scan')
+                    @if ($tab === 'single')
+                        <div wire:key="panel-single" wire:ignore x-data="singleEntry(@js($draw->series()), {{ (float) $draw->face_price }})" x-on:stock-saved.window="clear()" class="space-y-5">
+                            <div>
+                                <span class="form-label">1. Series</span>
+                                <div class="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                                    <template x-for="s in series" :key="s">
+                                        <button type="button" x-on:click="pick(s)" x-text="s"
+                                                class="rounded-lg border py-2.5 font-mono text-base font-bold transition"
+                                                :class="current === s ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 text-slate-700 hover:border-brand-300'"></button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label" for="single-number">2. Ticket number (6 digits)</label>
+                                <div class="flex gap-2">
+                                    <input id="single-number" x-ref="number" type="text" inputmode="numeric" maxlength="6" autocomplete="off"
+                                           x-model="number" x-on:input="number = number.replace(/\D/g, '').slice(0, 6)" x-on:keydown.enter.prevent="add()"
+                                           class="form-input flex-1 font-mono text-2xl tracking-[0.3em]" placeholder="123456">
+                                    <button type="button" x-on:click="add()" class="btn-primary px-6 text-base"><x-icon name="plus" class="h-5 w-5" /> Add</button>
+                                </div>
+                                <p x-show="notice" x-cloak x-text="notice" class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"></p>
+                            </div>
+
+                            <div>
+                                <div class="mb-2 flex items-center justify-between">
+                                    <span class="form-label mb-0">Added: <span x-text="codes.length"></span> ticket(s) · <span x-text="money(codes.length)"></span></span>
+                                    <button type="button" x-show="codes.length" x-on:click="clear()" class="text-xs font-semibold text-red-600 hover:underline">Clear list</button>
+                                </div>
+                                <div class="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
+                                    <template x-for="code in codes" :key="code">
+                                        <span class="inline-flex items-center gap-1 rounded-lg bg-brand-50 py-1 pl-2.5 pr-1 font-mono text-sm font-semibold text-brand-800">
+                                            <span x-text="code"></span>
+                                            <button type="button" x-on:click="remove(code)" class="rounded p-0.5 text-brand-600 hover:bg-brand-100" aria-label="Remove"><x-icon name="x" class="h-3.5 w-3.5" /></button>
+                                        </span>
+                                    </template>
+                                    <p x-show="!codes.length" class="text-sm text-slate-400">Pick a series, type the number and press Add. The series stays selected for the next ticket.</p>
+                                </div>
+                            </div>
+
+                            <button type="button" x-on:click="$wire.previewSingles(codes)" x-bind:disabled="!codes.length" class="btn-primary">
+                                Preview <span x-text="codes.length"></span> ticket(s)
+                            </button>
+                        </div>
+                    @elseif ($tab === 'scan')
                         <div wire:key="panel-scan" wire:ignore x-data="ticketScanner(@js($draw->series()))" x-on:stock-saved.window="clear()" class="space-y-4">
                             <div x-show="running || starting" x-cloak class="relative overflow-hidden rounded-xl bg-slate-900">
                                 <video x-ref="video" playsinline muted class="aspect-[4/3] w-full object-cover"></video>
@@ -93,9 +136,24 @@
                                 </div>
                             </template>
 
-                            <button type="button" x-on:click="$wire.previewScan(codes)" x-bind:disabled="!codes.length" class="btn-primary">
-                                Preview <span x-text="codes.length"></span> ticket(s)
-                            </button>
+                            <div x-data="{ as: 'single', setType: @js($setTypeId) }" class="space-y-3 rounded-xl border border-slate-200 p-3">
+                                <div class="text-sm font-semibold text-slate-700">Add each scanned ticket as</div>
+                                <div class="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                                    <button type="button" x-on:click="as = 'single'" :class="as === 'single' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'" class="rounded-lg px-3 py-2 text-sm font-semibold">Single ticket</button>
+                                    <button type="button" x-on:click="as = 'set'" :class="as === 'set' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'" class="rounded-lg px-3 py-2 text-sm font-semibold">Full set</button>
+                                </div>
+                                <div x-show="as === 'set'" x-cloak>
+                                    <select x-model="setType" class="form-input" aria-label="Set type">
+                                        @foreach ($this->setTypes as $type)
+                                            <option value="{{ $type->id }}">{{ $type->name }} ({{ $type->sizeLabel() }})</option>
+                                        @endforeach
+                                    </select>
+                                    <p class="form-hint">Each scanned number is added in every series of the set.</p>
+                                </div>
+                                <button type="button" x-on:click="$wire.previewScan(codes, as, Number(setType))" x-bind:disabled="!codes.length" class="btn-primary w-full sm:w-auto">
+                                    Preview <span x-text="codes.length"></span> <span x-text="as === 'set' ? 'number(s) as full sets' : 'ticket(s)'"></span>
+                                </button>
+                            </div>
                         </div>
                     @elseif ($tab === 'photo')
                         {{-- One tap per ticket: camera opens, photo saves by itself --}}
@@ -240,15 +298,8 @@
                             </div>
                         </div>
                         </details>
-                    @elseif ($tab === 'type')
-                        <div class="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
-                            @foreach (['set' => 'Full / half sets', 'range' => 'Single tickets'] as $mode => $label)
-                                <button type="button" wire:click="$set('typeMode', '{{ $mode }}')"
-                                        @class(['rounded-lg px-3 py-2 text-sm font-semibold transition', 'bg-white text-brand-700 shadow-sm' => $typeMode === $mode, 'text-slate-500 hover:text-slate-700' => $typeMode !== $mode])>{{ $label }}</button>
-                            @endforeach
-                        </div>
-                        @if ($typeMode === 'range')
-                        <p class="mb-4 text-sm text-slate-500">Pick the series, then the first and last number. For a few loose tickets, type them on the <button type="button" wire:click="$set('tab', 'scan')" class="font-semibold text-brand-700 hover:underline">Scan</button> tab like WA 123456.</p>
+                    @elseif ($tab === 'range')
+                        <p class="mb-4 text-sm text-slate-500">Pick the series, then the first and last number, e.g. WA 123400 to 123499. Tap <b>Select all</b> to use the same range in every series.</p>
                         <form wire:submit="previewRange" class="space-y-5">
                             <div>
                                 <div class="flex items-center justify-between">
@@ -287,8 +338,8 @@
                             @endif
                             <button type="submit" class="btn-primary" wire:loading.attr="disabled">Preview</button>
                         </form>
-                        @else
-                        <p class="mb-4 text-sm text-slate-500">Type the 6-digit numbers you received as full or half sets. Each number gets one ticket in every series of the set.</p>
+                    @elseif ($tab === 'set')
+                        <p class="mb-4 text-sm text-slate-500">Type the 6-digit number once: it is added in every series of the set (a full set is usually 12 tickets). Several numbers at once are fine too.</p>
                         <form wire:submit="previewSet" class="space-y-5">
                             <div>
                                 <label class="form-label" for="setTypeId">Set type</label>
@@ -315,7 +366,6 @@
                             </div>
                             <button type="submit" class="btn-primary" wire:loading.attr="disabled">Preview</button>
                         </form>
-                        @endif
                     @else
                         <form wire:submit="previewImport" class="space-y-5">
                             <div class="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
@@ -343,10 +393,23 @@
                 <div class="card sticky top-20 p-5">
                     <h3 class="text-base font-semibold text-slate-900">Preview</h3>
 
-                    <div wire:loading wire:target="previewRange,previewSet,previewImport,previewScan" class="py-6 text-sm text-slate-500">Checking tickets…</div>
+                    <div wire:loading wire:target="previewRange,previewSet,previewImport,previewScan,previewSingles" class="py-6 text-sm text-slate-500">Checking tickets…</div>
 
-                    <div wire:loading.remove wire:target="previewRange,previewSet,previewImport,previewScan">
-                        @if ($preview === [])
+                    <div wire:loading.remove wire:target="previewRange,previewSet,previewImport,previewScan,previewSingles">
+                        @if ($preview === [] && $lastSaved)
+                            <div class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                                <div class="flex items-center gap-2 font-semibold text-emerald-800"><x-icon name="check-circle" class="h-5 w-5" /> Saved</div>
+                                <dl class="mt-3 grid grid-cols-3 gap-2 text-center">
+                                    <div class="rounded-lg bg-white p-2"><dt class="text-[11px] uppercase text-slate-500">Added</dt><dd class="text-xl font-bold text-slate-900">{{ number_format($lastSaved['added']) }}</dd></div>
+                                    <div class="rounded-lg bg-white p-2"><dt class="text-[11px] uppercase text-slate-500">Duplicates skipped</dt><dd class="text-xl font-bold {{ $lastSaved['skipped'] ? 'text-red-700' : 'text-slate-400' }}">{{ number_format($lastSaved['skipped']) }}</dd></div>
+                                    <div class="rounded-lg bg-white p-2"><dt class="text-[11px] uppercase text-slate-500">Total</dt><dd class="text-xl font-bold text-brand-700">{{ $lastSaved['value'] }}</dd></div>
+                                </dl>
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <button type="button" wire:click="photographLast" class="btn-primary"><x-icon name="camera" class="h-4 w-4" /> Take photos of these</button>
+                                    <button type="button" wire:click="$set('lastSaved', [])" class="btn-secondary">Add more</button>
+                                </div>
+                            </div>
+                        @elseif ($preview === [])
                             <p class="py-6 text-sm text-slate-500">Fill in the form and press Preview. Nothing is saved until you confirm.</p>
                         @elseif ($preview['blocking_error'])
                             <div class="mt-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{{ $preview['blocking_error'] }}</div>
@@ -362,6 +425,13 @@
                                     <div class="text-2xl font-bold {{ $preview['error_count'] ? 'text-red-700' : 'text-slate-400' }}">{{ number_format($preview['error_count']) }}</div>
                                 </div>
                             </div>
+
+                            @if ($preview['sample'])
+                                <div class="mt-4 text-xs font-semibold uppercase text-slate-500">Tickets</div>
+                                <p class="mt-1 font-mono text-sm leading-relaxed text-slate-700">
+                                    {{ collect($preview['sample'])->map(fn ($r) => $r['series'].' '.$r['number'])->implode(', ') }}@if ($preview['valid_count'] > count($preview['sample'])), … and {{ number_format($preview['valid_count'] - count($preview['sample'])) }} more @endif
+                                </p>
+                            @endif
 
                             @foreach ($preview['warnings'] as $warning)
                                 <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{{ $warning }}</div>

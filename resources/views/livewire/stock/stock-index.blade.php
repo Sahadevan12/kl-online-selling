@@ -65,6 +65,7 @@
                             <th class="text-right">{{ $s->label() }}</th>
                         @endforeach
                         <th class="text-right">Total</th>
+                        <th class="text-right">On-sale value</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -78,9 +79,20 @@
                                 <td class="text-right tabular-nums {{ ($row[$st->value] ?? 0) ? '' : 'text-slate-300' }}">{{ number_format($row[$st->value] ?? 0) }}</td>
                             @endforeach
                             <td class="text-right font-semibold tabular-nums">{{ number_format(array_sum($row)) }}</td>
+                            <td class="text-right tabular-nums text-brand-700">{{ inr(($row[\App\Enums\TicketStatus::Available->value] ?? 0) * $draw->face_price) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
+                <tfoot class="border-t-2 border-slate-200 font-semibold">
+                    <tr>
+                        <td>All</td>
+                        @foreach ($statuses as $st)
+                            <td class="text-right tabular-nums">{{ number_format(collect($matrix)->sum(fn ($r) => $r[$st->value] ?? 0)) }}</td>
+                        @endforeach
+                        <td class="text-right tabular-nums">{{ number_format(collect($matrix)->sum(fn ($r) => array_sum($r))) }}</td>
+                        <td class="text-right tabular-nums text-brand-700">{{ inr(collect($matrix)->sum(fn ($r) => $r[\App\Enums\TicketStatus::Available->value] ?? 0) * $draw->face_price) }}</td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
 
@@ -139,6 +151,7 @@
                             <th>Number</th>
                             <th>Status</th>
                             <th class="hidden md:table-cell">Note</th>
+                            @if ($this->canManage)<th class="text-right">Delete</th>@endif
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -157,9 +170,18 @@
                                         {{ $ticket->note }}
                                     @endif
                                 </td>
+                                @if ($this->canManage)
+                                    <td class="whitespace-nowrap text-right">
+                                        @if (in_array($ticket->status, [\App\Enums\TicketStatus::Available, \App\Enums\TicketStatus::Damaged], true))
+                                            <button type="button" wire:click="removeTicket({{ $ticket->id }})" wire:confirm="Delete {{ $ticket->series }} {{ $ticket->number }} from stock?" class="text-xs font-semibold text-red-600 hover:underline">Ticket</button>
+                                            <span class="text-slate-300">·</span>
+                                            <button type="button" wire:click="removeSet('{{ $ticket->number }}')" wire:confirm="Delete every unsold ticket of number {{ $ticket->number }} (the whole set) from stock?" class="text-xs font-semibold text-red-600 hover:underline">Whole set</button>
+                                        @endif
+                                    </td>
+                                @endif
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="py-10 text-center text-slate-500">No tickets match.</td></tr>
+                            <tr><td colspan="6" class="py-10 text-center text-slate-500">No tickets match.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

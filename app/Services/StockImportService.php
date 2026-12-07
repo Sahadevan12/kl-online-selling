@@ -118,13 +118,12 @@ class StockImportService
      *
      * @param  list<string>  $codes  raw scanner text or "SERIES NUMBER"
      */
-    public function previewScan(Draw $draw, array $codes): StockPreview
+    public function previewScan(Draw $draw, array $codes, StockEntryMethod $method = StockEntryMethod::Scan): StockPreview
     {
-        $method = StockEntryMethod::Scan;
         $codes = array_values(array_filter(array_map(fn ($c) => trim((string) $c), $codes), fn ($c) => $c !== ''));
 
         if ($codes === []) {
-            return StockPreview::blocked($draw->id, $method, 'Scan at least one ticket.');
+            return StockPreview::blocked($draw->id, $method, $method === StockEntryMethod::Scan ? 'Scan at least one ticket.' : 'Add at least one ticket.');
         }
 
         $series = $draw->series();
