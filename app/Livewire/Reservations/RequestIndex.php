@@ -112,7 +112,7 @@ class RequestIndex extends Component
             try {
                 $check = $requests->check($r->draw, array_map(fn ($l) => [
                     'set_type_id' => $l['set_type_id'], 'number' => $l['number'], 'series' => $l['series'][0] ?? null,
-                ], $r->items));
+                ], $r->items), $r->id);
                 $availability[$r->id] = $check['unavailable'];
             } catch (BusinessRuleException) {
                 $availability[$r->id] = ['(no longer valid)'];

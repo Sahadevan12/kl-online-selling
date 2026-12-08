@@ -202,6 +202,8 @@
                             </p>
                         @endif
 
+                        <p id="taken-notice" class="mb-3 hidden rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700"></p>
+
                         @if (! $cards || $cards->isEmpty())
                             <div class="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">
                                 {{ $search !== '' ? 'Nothing available ending with '.$search.'.' : 'All '.strtolower($type->name).'s for this draw are sold.' }}
@@ -291,7 +293,7 @@
 
                 <p class="mt-6 rounded-xl bg-violet-50 p-3 text-xs leading-relaxed text-violet-900">
                     <span class="font-semibold">Pay and collect at the shop only.</span> Kerala State Lottery tickets are sold in person at the printed price.
-                    "Book" sends your request to the shop; it confirms on WhatsApp and keeps the tickets for you for a few hours. There is no online payment.
+                    "Book" keeps the numbers for you straight away and sends your request to the shop; it confirms on WhatsApp and keeps the tickets for you for a few hours. There is no online payment.
                 </p>
                 <p class="mt-3 text-center text-[11px] text-slate-400">Updated {{ now()->format('h:i A, d M') }}. Numbers can sell at the counter at any time.</p>
                 @endif
@@ -307,6 +309,7 @@
                     <button type="button" id="bookings-refresh" class="flex items-center gap-1 text-xs font-semibold text-violet-700"><x-icon name="refresh" class="h-4 w-4" /> Refresh</button>
                 </div>
                 <p class="mt-1 text-xs text-slate-500">Bookings sent from this phone.</p>
+                <div id="booked-now" class="mt-3 hidden rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"></div>
                 <div id="bookings-list" class="mt-3 space-y-3">
                     <p class="py-6 text-center text-sm text-slate-400">Loading…</p>
                 </div>
@@ -510,6 +513,9 @@
             }
         }
         $('bookings-refresh').addEventListener('click', loadBookings);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && !document.querySelector('[data-tab="bookings"]').classList.contains('hidden')) loadBookings();
+        });
 
         /* ---------- Number selection and booking ---------- */
         const form = $('book-form');
@@ -535,8 +541,51 @@
             const save = () => localStorage.setItem(storeKey, JSON.stringify(sel));
             const has = (key) => sel.some((s) => s.key === key);
 
+            const takenKeys = new Set();
+            const drawId = {{ (int) $draw?->id }};
+            const takenUrl = @js(route('public.stock.taken', ['token' => $token]));
+
+            /* Cards booked by someone else (or by this phone): grey them out and drop them from the selection. */
+            function markTaken(keys, byMe = false) {
+                const lost = [];
+                keys.forEach((k) => {
+                    takenKeys.add(k);
+                    const s = sel.find((x) => x.key === k);
+                    if (s) lost.push(s.label);
+                });
+                if (!keys.length) return;
+                sel = sel.filter((s) => !takenKeys.has(s.key));
+                save(); render();
+                if (lost.length && !byMe) {
+                    $('taken-notice').textContent = 'Just booked by someone else: ' + lost.join(', ') + '. Removed from your selection, please pick another number.';
+                    $('taken-notice').classList.remove('hidden');
+                }
+            }
+
+            let checking = false;
+            async function refreshTaken() {
+                if (checking || document.hidden) return;
+                const keys = [...new Set([...document.querySelectorAll('.ticket-card')].map((c) => c.dataset.key).concat(sel.map((s) => s.key)))]
+                    .filter((k) => !takenKeys.has(k)).slice(0, 100);
+                if (!keys.length) return;
+                checking = true;
+                try {
+                    const res = await fetch(takenUrl + '?draw=' + drawId + '&k=' + encodeURIComponent(keys.join(',')), { headers: { 'Accept': 'application/json' } });
+                    if (res.ok) { const data = await res.json(); markTaken(data.taken || []); }
+                } catch (e) { /* offline: try again next time */ }
+                checking = false;
+            }
+            setInterval(refreshTaken, 15000);
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshTaken(); });
+            window.addEventListener('pageshow', (e) => { if (e.persisted) refreshTaken(); });
+
             function render() {
                 document.querySelectorAll('.ticket-card').forEach((card) => {
+                    const gone = takenKeys.has(card.dataset.key);
+                    card.disabled = gone;
+                    card.classList.toggle('opacity-40', gone);
+                    card.classList.toggle('pointer-events-none', gone);
+                    card.querySelector('.sub').textContent = gone ? 'Booked' : card.dataset.subText;
                     const on = has(card.dataset.key);
                     card.classList.toggle('bg-violet-700', on);
                     card.classList.toggle('border-violet-700', on);
@@ -574,9 +623,11 @@
                 updateFloat();
             }
 
+            document.querySelectorAll('.ticket-card').forEach((card) => { card.dataset.subText = card.querySelector('.sub').textContent; });
             document.querySelectorAll('.ticket-card').forEach((card) => card.addEventListener('click', (e) => {
                 if (e.target.closest('.photo-btn')) { openPhoto(card.dataset.photo, card.dataset.label); return; }
                 const key = card.dataset.key;
+                if (takenKeys.has(key)) return;
                 if (has(key)) { sel = sel.filter((s) => s.key !== key); }
                 else {
                     if (sel.length >= max) { alert('You can book up to ' + max + ' items at a time.'); return; }
@@ -603,13 +654,22 @@
                         body: new FormData(form),
                     });
                     const data = await res.json();
+                    if (data.taken && data.taken.length) { markTaken(data.taken, true); }
                     if (!res.ok || !data.ok) { throw new Error(data.message || 'Could not send. Please try again.'); }
-                    sel = []; save();
+
+                    // Booked: these numbers are now kept for this customer. Update the page at once (no refresh needed).
+                    const booked = sel.map((s) => s.label);
+                    markTaken(sel.map((s) => s.key), true);
+                    sel = []; save(); render();
                     if (data.request && data.key) {
                         localStorage.setItem(bookingsKey, JSON.stringify([{ id: data.request, key: data.key }, ...readBookings()].slice(0, 20)));
                     }
-                    if (data.whatsapp) { window.location.href = data.whatsapp; }
-                    setTimeout(() => window.location.reload(), 1500);
+                    $('book-sheet').classList.add('hidden'); $('book-sheet').classList.remove('flex');
+                    btn.disabled = false; btn.textContent = 'Send booking on WhatsApp';
+                    $('booked-now').textContent = 'Booked: ' + booked.join(', ') + '. These numbers are kept for you. The shop will confirm on WhatsApp.';
+                    $('booked-now').classList.remove('hidden');
+                    show('bookings');
+                    if (data.whatsapp) { setTimeout(() => { window.location.href = data.whatsapp; }, 600); }
                 } catch (err) {
                     $('book-error').textContent = err.message;
                     $('book-error').classList.remove('hidden');

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\DrawStatus;
 use App\Enums\LotteryCategory;
 use App\Exceptions\BusinessRuleException;
+use App\Exceptions\TicketsTakenException;
 use App\Http\Requests\CustomerRequest as CustomerRules;
 use App\Models\Draw;
 use App\Models\SetType;
@@ -24,8 +25,9 @@ use Illuminate\View\View;
  *
  *  GET  /stock-list/{token}          categories (Full set / Half set / Single / Bumper),
  *                                    lottery cards, available numbers
- *  POST /stock-list/{token}/request  "Book on WhatsApp": stores a request for staff and
- *                                    returns a WhatsApp link to the shop
+ *  POST /stock-list/{token}/request  "Book on WhatsApp": stores a request for staff, holds
+ *                                    its tickets and returns a WhatsApp link to the shop
+ *  GET  /stock-list/{token}/taken    which of the cards on screen were booked or sold since
  *
  * Counter-only rule: no payment here. A request holds nothing; staff reserve
  * it and the customer pays and collects at the shop.
@@ -144,7 +146,7 @@ class PublicStockController extends Controller
             $customerRequest = $requests->submit($draw, trim($data['name']), $data['phone'], is_array($items) ? array_values($items) : [], $request->ip());
         } catch (BusinessRuleException $e) {
             return $request->expectsJson()
-                ? response()->json(['ok' => false, 'message' => $e->getMessage()], 422)
+                ? response()->json(['ok' => false, 'message' => $e->getMessage(), 'taken' => $e instanceof TicketsTakenException ? $e->keys : []], 422)
                 : back()->withErrors(['items' => $e->getMessage()])->withInput();
         }
 
@@ -154,12 +156,57 @@ class PublicStockController extends Controller
         if ($request->expectsJson()) {
             session()->flash('request_sent', $sent);
 
-            return response()->json(['ok' => true, 'whatsapp' => $whatsapp, 'request' => $customerRequest->id, 'key' => $customerRequest->lookup_key]);
+            return response()->json(['ok' => true, 'whatsapp' => $whatsapp, 'request' => $customerRequest->id, 'key' => $customerRequest->lookup_key, 'tickets' => $customerRequest->ticket_count]);
         }
 
         return redirect()
             ->route('public.stock', ['token' => $token, 'draw' => $draw->id])
             ->with('request_sent', $sent);
+    }
+
+    /**
+     * Live check for the customer page: of the cards it shows (keys
+     * "type:number" or "type:number:series"), which are no longer free.
+     */
+    public function taken(Request $request, string $token, SettingsService $settings): JsonResponse
+    {
+        $this->guard($token, $settings);
+
+        $keys = collect(explode(',', (string) $request->query('k', '')))
+            ->filter(fn ($k) => preg_match('/^\d+:\d{6}(:[A-Z]{1,3})?$/', $k))
+            ->unique()
+            ->take(100)
+            ->values();
+
+        $draw = $this->sellableDraws()->firstWhere('id', $request->integer('draw'));
+        if (! $draw) {
+            return response()->json(['closed' => true, 'taken' => $keys]);
+        }
+        if ($keys->isEmpty()) {
+            return response()->json(['taken' => []]);
+        }
+
+        $types = $this->usableTypes($draw)->keyBy('id');
+        $free = Ticket::query()
+            ->where('draw_id', $draw->id)
+            ->whereIn('number', $keys->map(fn ($k) => explode(':', $k)[1])->unique()->values())
+            ->sellable()
+            ->whereNull('reservation_id')
+            ->get(['series', 'number'])
+            ->mapWithKeys(fn (Ticket $t) => [$t->series.'|'.$t->number => true]);
+
+        $taken = $keys->reject(function (string $key) use ($types, $draw, $free) {
+            [$typeId, $number, $series] = array_pad(explode(':', $key), 3, null);
+            $type = $types->get((int) $typeId);
+            if (! $type) {
+                return true; // unknown type: leave the card alone
+            }
+            $list = $type->isSingle() ? [$series] : $type->seriesFor($draw->lottery);
+
+            return collect($list)->every(fn ($s) => $s && $free->has($s.'|'.$number));
+        })->values();
+
+        return response()->json(['taken' => $taken]);
     }
 
     /**

@@ -283,6 +283,7 @@ class TicketHoldService
             $ticket->status === TicketStatus::Sold => "{$label} is already sold.",
             $ticket->isHeldBy($user) => "{$label} is already in your selection.",
             $ticket->status === TicketStatus::Held && $ticket->reservation_id !== null => "{$label} is reserved for a phone customer.",
+            $ticket->status === TicketStatus::Held && $ticket->customer_request_id !== null => "{$label} is booked by a customer on the shared link (request #{$ticket->customer_request_id}). Reserve or decline it in Customer requests.",
             $ticket->status === TicketStatus::Held => "{$label} is being sold by ".($ticket->holder?->name ?? 'another counter').' right now.',
             default => "{$label} is not available ({$ticket->status->label()}).",
         };

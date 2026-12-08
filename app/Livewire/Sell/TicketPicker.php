@@ -375,7 +375,7 @@ class TicketPicker extends Component
 
         $total = (clone $query)->count();
         $tickets = $query->orderBy('number')->orderBy('series')->limit($this->limit)
-            ->get(['id', 'series', 'number', 'status', 'held_by', 'hold_expires_at', 'reservation_id']);
+            ->get(['id', 'series', 'number', 'status', 'held_by', 'hold_expires_at', 'reservation_id', 'customer_request_id']);
 
         $holders = User::query()->whereIn('id', $tickets->pluck('held_by')->filter()->unique())->pluck('name', 'id');
 
@@ -392,7 +392,7 @@ class TicketPicker extends Component
                 'series' => $t->series,
                 'number' => $t->number,
                 'state' => $state,
-                'holder' => $state === 'held' ? ($t->reservation_id ? 'Reserved' : ($holders[$t->held_by] ?? 'another counter')) : null,
+                'holder' => $state === 'held' ? ($t->reservation_id ? 'Reserved' : ($t->customer_request_id ? 'Customer booking' : ($holders[$t->held_by] ?? 'another counter'))) : null,
             ];
         })->all();
 

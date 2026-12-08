@@ -12,7 +12,7 @@ class Ticket extends Model
 {
     protected $fillable = [
         'draw_id', 'series', 'number', 'status', 'held_by', 'hold_expires_at',
-        'hold_group', 'hold_set_type_id', 'reservation_id', 'sale_id', 'stock_batch_id', 'photo_id', 'note',
+        'hold_group', 'hold_set_type_id', 'reservation_id', 'customer_request_id', 'sale_id', 'stock_batch_id', 'photo_id', 'note',
     ];
 
     /** Columns cleared whenever a hold (or reservation) ends. */
@@ -22,6 +22,7 @@ class Ticket extends Model
         'hold_group' => null,
         'hold_set_type_id' => null,
         'reservation_id' => null,
+        'customer_request_id' => null,
     ];
 
     protected function casts(): array
@@ -35,6 +36,12 @@ class Ticket extends Model
     public function draw(): BelongsTo
     {
         return $this->belongsTo(Draw::class);
+    }
+
+    /** The customer booking (shared link) holding this ticket, if any. */
+    public function customerRequest(): BelongsTo
+    {
+        return $this->belongsTo(CustomerRequest::class);
     }
 
     public function holder(): BelongsTo

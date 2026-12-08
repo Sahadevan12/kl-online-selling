@@ -1,5 +1,5 @@
 <div wire:poll.15s.visible>
-    <x-page-header title="Customer requests" :subtitle="$newCount.' new · sent by customers from the shared stock link. Nothing is held until you press Reserve.'">
+    <x-page-header title="Customer requests" :subtitle="$newCount.' new · sent by customers from the shared stock link. Their tickets are kept for them until you Reserve or Decline.'">
         <x-slot name="actions">
             <x-share-stock-link />
             <a href="{{ route('reservations.index') }}" wire:navigate class="btn-secondary">Reservations</a>
